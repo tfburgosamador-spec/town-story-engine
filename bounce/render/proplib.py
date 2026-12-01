@@ -632,12 +632,32 @@ def cake_smashed(k):
                  scale=(1, 1, 0.4))
 
 
+def old_box(k):
+    k.box((2.4, 1.6, 1.1), (0, 0, 0.55), "#7a5230", rough=0.85)                     # wooden chest
+    for x in (-1.0, 1.0):
+        k.box((0.12, 1.65, 1.15), (x, 0, 0.56), "#4b3621", rough=0.7, bevel=0.02)  # iron bands
+    k.box((2.4, 0.12, 1.5), (0, -0.85, 1.75), "#6b4423", rot=(-20, 0, 0), rough=0.85)  # open lid
+    k.box((0.3, 0.06, 0.35), (0, 0.82, 0.85), "#c9a227", rough=0.3, bevel=0.02)    # brass lock
+    k.box((2.1, 1.3, 0.1), (0, 0, 1.05), "#2b1d12", rough=0.9, bevel=0.0)          # dark inside
+
+
+def iron_mask(k):
+    k.box((1.2, 0.35, 1.3), (0, 0, 0.65), "#8e949c", rough=0.3, bevel=0.12)       # metal face plate
+    for x in (-0.28, 0.28):
+        k.box((0.32, 0.4, 0.1), (x, 0.02, 0.85), "#0f1115", rough=0.9, bevel=0.0)  # eye slits
+    k.box((0.12, 0.38, 0.5), (0, 0.04, 0.5), "#6b7078", rough=0.35, bevel=0.03)    # nose ridge
+    for x in (-0.3, 0.0, 0.3):
+        k.box((0.08, 0.38, 0.22), (x, 0.03, 0.22), "#0f1115", rough=0.9, bevel=0.0)  # mouth grille
+    for x in (-0.45, 0.45):
+        k.sphere(0.07, (x, 0.18, 1.15), "#5b6068")                                 # rivets
+
+
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
     "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
     "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
-    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed").split()}
+    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask").split()}
 
 
 def build(name, parent=None):

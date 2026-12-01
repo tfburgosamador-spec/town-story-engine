@@ -73,6 +73,8 @@ PROPS = {
     "finish_ribbon": dict(size=(8.4, 0.6, 4.8)),
     "birthday_cake": dict(size=(2.6, 2.6, 1.95)),
     "cake_smashed": dict(size=(4.2, 3.4, 0.4)),
+    "old_box":      dict(size=(2.4, 1.9, 2.4)),
+    "iron_mask":    dict(size=(1.2, 0.4, 1.3), hand=True),
 }
 HAND = {k for k, v in PROPS.items() if v.get("hand")}
 
