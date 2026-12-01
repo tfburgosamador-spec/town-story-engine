@@ -747,6 +747,19 @@ def build_beat(plan, i):
             S.effect(t, "sfx", name="whoosh", gain=0.5)
         elif verb == "land":
             fly_to(a, t, 0.0, d.get("dur", 0.45))
+        elif verb == "zap":                          # {"target": "jax" | "xy": [x, y]}: arms out, sparks fly
+            A.pose(a, t, "hold_forward", face=d.get("face", "evil"))
+            reactions.append((t, a))
+            ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
+            if d.get("target"):
+                tg = actors[d["target"]]
+                tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
+            else:
+                tx, ty = d.get("xy", (ax - math.sin(yw) * 4.0, ay + math.cos(yw) * 4.0))
+            for k in range(4):
+                f_ = (k + 1) / 4.0
+                S.effect(t + 0.06 * k, "sparkle", pos=(ax + (tx - ax) * f_, ay + (ty - ay) * f_, 3.0), n=3, area=0.6)
+            S.effect(t, "sfx", name="sparkle", gain=0.8)
         elif verb == "hide":
             a.show(t, False)
         elif verb == "vanish":                       # gone forever: poof of sparkles and the person disappears

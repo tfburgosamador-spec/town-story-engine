@@ -120,6 +120,9 @@ for name, avatar in data["actors"].items():
     adir = cdir if os.path.isdir(cdir) and not os.environ.get("PAINTED") else os.path.join(ROOT, "assets", "avatars", avatar)
     rig = rbx_import.import_avatar(adir, name)
     rig["root"].rotation_mode = "XYZ"
+    _sc = json.load(open(os.path.join(adir, "avatar.json"))).get("scale")   # optional: giants / tiny people
+    if _sc:
+        rig["root"].scale = (_sc, _sc, _sc)
     rigs[name] = rig
     for ob in rig["collection"].objects:
         if ob.type == "MESH":

@@ -606,12 +606,38 @@ def finish_ribbon(k):
         k.box((0.45, 0.22, 0.45), (x * 1.1, 0.02, 4.3), "#111827" if x % 2 else "#ffffff", rough=0.6, bevel=0.0)
 
 
+def birthday_cake(k):
+    k.cyl(1.3, 0.08, (0, 0, 0.04), "#f8fafc", rough=0.6)                            # plate
+    k.cyl(1.05, 0.7, (0, 0, 0.43), "#f9a8d4", sides=32)                             # bottom tier
+    k.torus(1.05, 0.09, (0, 0, 0.78), "#ffffff")                                    # frosting rim
+    k.cyl(0.7, 0.55, (0, 0, 1.06), "#fde68a", sides=32)                             # top tier
+    k.torus(0.7, 0.08, (0, 0, 1.33), "#ffffff")
+    for i in range(5):
+        a = 2 * math.pi * i / 5
+        x, y = 0.38 * math.cos(a), 0.38 * math.sin(a)
+        k.cyl(0.05, 0.45, (x, y, 1.56), ("#60a5fa", "#f472b6", "#34d399", "#fbbf24", "#a78bfa")[i], bevel=0.0)
+        k.sphere(0.07, (x, y, 1.84), "#ffb020", scale=(1, 1, 1.6), emit=4.0)       # flames
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        k.sphere(0.1, (1.0 * math.cos(a), 1.0 * math.sin(a), 0.55), "#ef4444")     # sprinkles / berries
+
+
+def cake_smashed(k):
+    k.cyl(1.3, 0.08, (0, 0, 0.04), "#f8fafc", rough=0.6)
+    k.sphere(1.1, (0, 0, 0.12), "#f9a8d4", scale=(1.2, 1.0, 0.25))                  # squashed cake
+    k.sphere(0.8, (0.2, 0.1, 0.25), "#ffffff", scale=(1.1, 0.9, 0.3))
+    rng = random.Random(5)
+    for _ in range(8):
+        k.sphere(rng.uniform(0.12, 0.25), (rng.uniform(-2, 2), rng.uniform(-1.6, 1.6), 0.06), "#f9a8d4",
+                 scale=(1, 1, 0.4))
+
+
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
     "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
     "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
-    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon").split()}
+    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed").split()}
 
 
 def build(name, parent=None):
