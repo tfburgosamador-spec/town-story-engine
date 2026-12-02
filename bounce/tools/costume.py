@@ -1,0 +1,193 @@
+"""Paint a costume straight onto an R6 avatar's body.png atlas, by 3D position on each body part.
+
+    python bounce/tools/costume.py <avatar>            (avatar = folder in assets/avatars_classic)
+
+Costumes live in COSTUMES below: a function (part, x, y, z, nx, ny, nz) -> colour array, per pixel.
+Part space is Roblox local: x right, y up, -z is the FRONT. Torso: x -1..1, y -1..1; arms/legs: x -0.5..0.5, y -1..1.
+The original atlas is kept as body_orig.png the first time, and every run paints from it.
+"""
+import json
+import os
+import shutil
+import sys
+
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+AV = os.path.join(ROOT, "assets", "avatars_classic")
+
+
+def part_maps(av, W, H):
+    """Per atlas pixel: part index (-1 = none), local position (3) and face normal (3)."""
+    pid = np.full((H, W), -1, np.int16)
+    pos = np.zeros((H, W, 3), np.float32)
+    nrm = np.zeros((H, W, 3), np.float32)
+    names = []
+    for pname, p in av["parts"].items():
+        if p["texture"] != "body.png":
+            continue
+        k = len(names)
+        names.append(pname)
+        V = np.array(p["verts"], np.float32)
+        UV = np.array(p["uvs"], np.float32) * [W, H]
+        for f in p["faces"]:
+            for i in range(1, len(f) - 1):
+                tri = [f[0], f[i], f[i + 1]]
+                a, b, c = UV[tri]
+                n = np.cross(V[tri[1]] - V[tri[0]], V[tri[2]] - V[tri[0]])
+                n = n / (np.linalg.norm(n) + 1e-9)
+                x0, x1 = int(max(0, np.floor(min(a[0], b[0], c[0])))), int(min(W - 1, np.ceil(max(a[0], b[0], c[0]))))
+                y0, y1 = int(max(0, np.floor(min(a[1], b[1], c[1])))), int(min(H - 1, np.ceil(max(a[1], b[1], c[1]))))
+                if x1 < x0 or y1 < y0:
+                    continue
+                xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+                d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+                if abs(d) < 1e-9:
+                    continue
+                l1 = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / d
+                l2 = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / d
+                l3 = 1 - l1 - l2
+                m = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+                if not m.any():
+                    continue
+                P = l1[..., None] * V[tri[0]] + l2[..., None] * V[tri[1]] + l3[..., None] * V[tri[2]]
+                sl = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+                pid[sl][m] = k
+                pos[sl][m] = P[m]
+                nrm[sl][m] = n
+    return names, pid, pos, nrm
+
+
+def hexc(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
+
+
+def bolt(x, y):
+    """Lightning bolt shape on a unit square around (0, 0) (x right, y up)."""
+    up = (y > 0) & (y < 0.85) & (x > -0.05 - 0.45 * y) & (x < 0.35 - 0.45 * y)
+    dn = (y <= 0.05) & (y > -0.85) & (x > -0.35 - 0.45 * y) & (x < 0.05 - 0.45 * y)
+    return up | dn
+
+
+def star(x, y, r=0.85):
+    """Five-point star: straight edges between tips (radius r) and valleys (0.4 r)."""
+    a = np.mod(np.arctan2(x, y), 2 * np.pi / 5) - np.pi / 5          # angle from the nearest valley... tip at +-pi/5
+    t = np.abs(a) / (np.pi / 5)                                         # 0 at the valley, 1 at the tip
+    ri, ro = 0.4 * r, r
+    # edge from valley point (ri at angle 0) to tip point (ro at angle pi/5), in polar: line through two points
+    vx, vy = ri, 0.0
+    tx, ty = ro * np.cos(np.pi / 5), ro * np.sin(np.pi / 5)
+    th = np.abs(a)
+    nx_, ny_ = ty - vy, -(tx - vx)
+    c = nx_ * vx + ny_ * vy
+    lim = c / (nx_ * np.cos(th) + ny_ * np.sin(th))
+    return np.hypot(x, y) < np.abs(lim)
+
+
+def suit(base, dark, trim, emblem=None, emblem_col=None, boots=None, gloves=None, belt=None, skin_arms=None):
+    """A sleek hero suit: base colour, darker side panels, trim piping, chest emblem, belt, boots, gloves."""
+    B, D, T = hexc(base), hexc(dark), hexc(trim)
+
+    def paint(part, x, y, z, nx, ny, nz, out):
+        front, back = nz < -0.7, nz > 0.7
+        side = np.abs(nx) > 0.7
+        col = np.where(side[..., None], D, B)
+        out[:] = col
+        shade = 1.0 - 0.10 * np.clip(np.abs(x) - 0.5, 0, 1) * (part == "Torso")        # soft muscle shading
+        out *= shade[..., None] if np.ndim(shade) else shade
+        if part == "Torso":
+            # V-shaped trim lines from shoulders to the belt, on front and back
+            v = np.abs(np.abs(x) - (0.85 - 0.45 * (1 - y) / 2)) < 0.06
+            out[(front | back) & v & (y > -0.6)] = T
+            if emblem is not None:
+                ex, ey = x / 0.42, (y - 0.25) / 0.42
+                ring = (np.hypot(ex, ey) < 1.0) & (np.hypot(ex, ey) > 0.82)
+                out[front & ring] = T
+                out[front & (np.hypot(ex, ey) <= 0.82)] = D
+                out[front & emblem(ex / 0.8, ey / 0.8)] = hexc(emblem_col)
+            if belt:
+                b = (y < -0.62) & (y > -0.86)
+                out[b] = hexc(belt)
+                out[front & b & (np.abs(x) < 0.2)] = T                                    # buckle
+        if part in ("Left Arm", "Right Arm"):
+            if skin_arms is not None:
+                out[:] = hexc(skin_arms)
+                out[y > 0.55] = B                                                       # torn sleeves
+            out[(np.abs(nx) > 0.7) & (np.abs(y + 0.0) < 0.9) & (np.abs(z) < 0.07)] = T  # stripe down the sleeve
+            if gloves:
+                out[y < -0.45] = hexc(gloves)
+                out[(y < -0.45) & (y > -0.53)] = T
+        if part in ("Left Leg", "Right Leg"):
+            out[(np.abs(nx) > 0.7) & (np.abs(z) < 0.07)] = T                            # stripe down the leg
+            if boots:
+                out[y < -0.2] = hexc(boots)
+                out[(y < -0.2) & (y > -0.28)] = T
+                out[(ny < -0.7)] = hexc(boots) * 0.5                                    # soles
+        return out
+    return paint
+
+
+def doom_paint(part, x, y, z, nx, ny, nz, out):
+    """Iron armour arms and legs, green tunic with a gold belt, rivets and plates."""
+    metal, metal_d, green, green_d, gold = hexc("#8E949C"), hexc("#5A6068"), hexc("#1F6B2E"), hexc("#134520"), hexc("#C9A23A")
+    front = nz < -0.7
+    out[:] = metal
+    plate = (np.mod(y + 1.0, 0.5) < 0.05)                                                # armour plate seams
+    out[plate] = metal_d
+    rivet = (np.hypot(np.mod(x + 1.0, 0.5) - 0.25, np.mod(y + 1.0, 0.5) - 0.12) < 0.04)
+    out[rivet] = metal_d * 0.8
+    if part == "Torso":
+        out[:] = green
+        out[(np.abs(x) < 0.08)] = green_d                                                # tunic seam
+        out[front & (np.abs(np.abs(x) - (0.25 + 0.6 * (y + 1) / 2)) < 0.06) & (y > 0.2)] = green_d   # hood folds
+        b = (y < -0.45) & (y > -0.65)
+        out[b] = gold
+        out[front & b & (np.abs(x) < 0.15)] = hexc("#8A6A1A")
+        out[y < -0.65] = green_d                                                          # tunic skirt
+    if part in ("Left Arm", "Right Arm"):
+        out[y > 0.45] = green                                                             # cloak shoulders
+        out[(y > 0.45) & (y < 0.52)] = green_d
+    if part in ("Left Leg", "Right Leg"):
+        out[y > 0.55] = green_d                                                           # tunic hem
+        out[y < -0.55] = metal_d                                                          # iron boots
+    return out
+
+
+COSTUMES = {
+    "jax_hero": suit("#C8202A", "#7E1018", "#FFD23A", bolt, "#FFD23A", boots="#FFD23A", gloves="#FFFFFF", belt="#FFD23A"),
+    "mia_hero": suit("#1E3FA8", "#122664", "#E8EEF8", star, "#FFFFFF", boots="#D8202A", gloves="#D8202A", belt="#E8C23A"),
+    "ben_hero": suit("#5B2A86", "#331650", "#5BD15B", lambda x, y: (np.abs(x) + np.abs(y) < 0.75) & ~(np.abs(x) + np.abs(y) < 0.35), "#5BD15B", boots="#222222", belt="#5BD15B"),
+    "ben_tiny": None,   # same as ben (filled below)
+    "ben_giant": None,
+    "gloom": doom_paint,
+}
+COSTUMES["ben_tiny"] = COSTUMES["ben_hero"]
+COSTUMES["ben_giant"] = suit("#5B2A86", "#331650", "#5BD15B", lambda x, y: (np.abs(x) + np.abs(y) < 0.75) & ~(np.abs(x) + np.abs(y) < 0.35), "#5BD15B", boots="#4B974B", belt="#5BD15B", skin_arms="#4B974B")
+
+
+def paint_avatar(name):
+    d = os.path.join(AV, name)
+    av = json.load(open(os.path.join(d, "avatar.json")))
+    src = os.path.join(d, "body_orig.png")
+    if not os.path.exists(src):
+        shutil.copyfile(os.path.join(d, "body.png"), src)
+    im = np.array(Image.open(src).convert("RGBA")).astype(np.float32)
+    H, W = im.shape[:2]
+    names, pid, pos, nrm = part_maps(av, W, H)
+    fn = COSTUMES[name]
+    for k, pname in enumerate(names):
+        m = pid == k
+        P, N = pos[m], nrm[m]
+        out = np.zeros((m.sum(), 3), np.float32)
+        fn(pname, P[:, 0], P[:, 1], P[:, 2], N[:, 0], N[:, 1], N[:, 2], out)
+        im[m, :3] = np.clip(out, 0, 255)
+        im[m, 3] = 255
+    Image.fromarray(im.astype(np.uint8)).save(os.path.join(d, "body.png"))
+    print("painted", name)
+
+
+if __name__ == "__main__":
+    for n in sys.argv[1:]:
+        paint_avatar(n)

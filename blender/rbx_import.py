@@ -64,6 +64,19 @@ def head_material(name, face_path, color):
     nt.links.new(tex.outputs["Alpha"], mix.inputs[0])
     nt.links.new(tex.outputs["Color"], mix.inputs[7])
     nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    # pure green face pixels glow (villain eyes): emission = alpha * max(0, G - R - B)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(tex.outputs["Color"], sep.inputs[0])
+    m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = "SUBTRACT"
+    nt.links.new(sep.outputs[1], m1.inputs[0]); nt.links.new(sep.outputs[0], m1.inputs[1])
+    m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = "SUBTRACT"; m2.use_clamp = True
+    nt.links.new(m1.outputs[0], m2.inputs[0]); nt.links.new(sep.outputs[2], m2.inputs[1])
+    m3 = nt.nodes.new("ShaderNodeMath"); m3.operation = "MULTIPLY"
+    nt.links.new(m2.outputs[0], m3.inputs[0]); nt.links.new(tex.outputs["Alpha"], m3.inputs[1])
+    m4 = nt.nodes.new("ShaderNodeMath"); m4.operation = "MULTIPLY"; m4.inputs[1].default_value = 12.0
+    nt.links.new(m3.outputs[0], m4.inputs[0])
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    nt.links.new(m4.outputs[0], bsdf.inputs["Emission Strength"])
     return mat
 
 

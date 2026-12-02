@@ -115,6 +115,7 @@ bsets.finish(LOOK)
 
 # ------------------------------------------------------------------ actors
 rigs = {}
+AV_FACES = {}
 for name, avatar in data["actors"].items():
     cdir = os.path.join(ROOT, "assets", "avatars_classic", avatar)      # real catalogue shirts/pants
     adir = cdir if os.path.isdir(cdir) and not os.environ.get("PAINTED") else os.path.join(ROOT, "assets", "avatars", avatar)
@@ -124,6 +125,8 @@ for name, avatar in data["actors"].items():
     if _sc:
         rig["root"].scale = (_sc, _sc, _sc)
     rigs[name] = rig
+    if os.path.isdir(os.path.join(adir, "faces")):     # optional: this avatar's own versions of each face (masks)
+        AV_FACES[name] = os.path.join(adir, "faces")
     for ob in rig["collection"].objects:
         if ob.type == "MESH":
             ob.visible_shadow = True
@@ -410,7 +413,15 @@ for name, rig in rigs.items():
 face_imgs = {}
 
 
-def face_image(fname):
+def face_image(fname, actor=None):
+    own = AV_FACES.get(actor)
+    if own:                                   # avatar with its own faces folder: its file, else its "default"
+        for f in (fname, "default"):
+            p = os.path.join(own, f + ".png")
+            if os.path.exists(p):
+                if p not in face_imgs:
+                    face_imgs[p] = bpy.data.images.load(p, check_existing=True)
+                return face_imgs[p]
     if fname not in face_imgs:
         p = os.path.join(FACES, fname + ".png")
         face_imgs[fname] = bpy.data.images.load(p, check_existing=True) if os.path.exists(p) else None
@@ -600,7 +611,7 @@ def _apply_frame(scn, *_):
         fn = st.get("face")
         if name in face_nodes:
             node, orig = face_nodes[name]
-            node.image = (face_image(fn) if fn else None) or orig   # None = the avatar's own face
+            node.image = (face_image(fn, name) if fn else None) or orig   # None = the avatar's own face
     bsets.update_effects(scn.frame_current, data, fr)
     bsets.update_cutaways(fr["cam"]["pos"], fr["cam"].get("target"))
     bsets.apply_shot_hides(fr.get("cut", 0), (scn.frame_current - 1) / data["fps"])   # per shot, never mid-shot

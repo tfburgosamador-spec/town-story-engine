@@ -16,7 +16,8 @@ Sets
 Props: dict(kind="box", pos=(x,y,z_bottom), size=(sx,sy,sz), color="#rrggbb", yaw=deg)
 Effects (keyed per frame at build time, see build_effects):
     dust     t, pos, n=7, size=0.55, spread=2.0, dur=0.45
-    sparkle  t, pos, size=0.8, hold=3 (frames), n=1, area=0 (studs), every=4.5 (frames between stars)
+    sparkle  t, pos, size=0.8, hold=3 (frames), n=1, area=0 (studs), every=4.5 (frames between stars), color="#ffffff"
+    orb      t, pos, dur=1.0 (s), size=0.45, color="#3dff6a": a pulsing glowing ball (energy in a hand)
     impact   t, pos, radius=1.6, n=7, style="burst" (radial strokes facing camera) | "ground" (arcs on floor), frames=2
     flash    handled in tools/post.py (t, color="#ffffff", half=3 frames, peak=1.0)
 """
@@ -1401,9 +1402,17 @@ def build_effects(data):
             if star_me is None:
                 star_me = _star_mesh("star")
                 star_me.materials.append(spark)
+            me_k = star_me
+            if e.get("color"):                     # coloured stars: a copy of the star mesh per colour
+                me_k = bpy.data.meshes.get("star_" + e["color"])
+                if me_k is None:
+                    me_k = star_me.copy()
+                    me_k.name = "star_" + e["color"]
+                    me_k.materials.clear()
+                    me_k.materials.append(emit_mat("sparkle_" + e["color"], e["color"], 9.0))
             for i in range(n):
                 fs = f0 + int(round(i * every + (rng.uniform(-1, 1) * k if i else 0)))
-                ob = _link(bpy.data.objects.new("sparkle", star_me))
+                ob = _link(bpy.data.objects.new("sparkle", me_k))
                 ob.visible_shadow = False
                 _billboard(ob)
                 off = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * area if i else Vector()
@@ -1415,6 +1424,24 @@ def build_effects(data):
                 for j, sc in enumerate(seq):
                     ob.scale = (sz * sc, sz * sc, sz * sc)
                     ob.keyframe_insert("scale", frame=fs + j)
+        elif kind == "orb":
+            col = e.get("color", "#3dff6a")
+            m_o = bpy.data.materials.get("orb_" + col) or emit_mat("orb_" + col, col, 14.0)
+            m_o.name = "orb_" + col
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
+            ob = bpy.context.object
+            bpy.ops.object.shade_smooth()
+            ob.data.materials.append(m_o)
+            ob.visible_shadow = False
+            ob.location = Vector(e["pos"])
+            dur = max(2, int(round(e.get("dur", 1.0) * fps)))
+            sz = e.get("size", 0.45)
+            _key_life(ob, f0, f0 + dur)
+            for f in range(f0, f0 + dur + 1):
+                u = (f - f0) / dur
+                s_ = sz * min(1.0, 0.3 + u * 6) * (1.0 + 0.18 * math.sin(f * 1.7))
+                ob.scale = (s_, s_, s_)
+                ob.keyframe_insert("scale", frame=f)
         elif kind == "impact":
             nlines = e.get("n", 7)
             rad = e.get("radius", 1.6)

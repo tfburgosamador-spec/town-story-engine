@@ -742,24 +742,51 @@ def build_beat(plan, i):
                   a.value("root.yaw", t) + 90.0, face=d.get("face"))
             S.effect(t, "sfx", name="whoosh", gain=0.4)
             reactions.append((t, a))
+        elif verb in ("punch", "kick"):   # {"target": "me"}: lunge in, fist (or foot) hits, impact burst on them
+            tg = actors[d["target"]]
+            tx, ty = tg.value("root.x", t), tg.value("root.y", t)
+            W.face(a, t - 0.3, tx, ty + CHEAT, scene=S)
+            if verb == "punch":
+                A.pose(a, t - 0.25, {"rarm.swing": 30, "rarm.raise": 10, "torso.twist": 18}, face=d.get("face", "angry"))
+                A.pose(a, t, {"rarm.swing": 92, "rarm.twist": 0, "torso.twist": -20, "torso.pitch": -8}, face=d.get("face", "angry"))
+            else:
+                A.pose(a, t - 0.25, {"rleg.swing": -30, "torso.pitch": 6}, face=d.get("face", "angry"))
+                A.pose(a, t, {"rleg.swing": 85, "torso.pitch": -18, "arms.raise": (30, 30)}, face=d.get("face", "angry"))
+            A.pose(a, t + 0.45, "neutral")
+            hz = 3.6 if verb == "punch" else 2.6
+            S.effect(t, "impact", pos=(tx, ty, hz), radius=1.4, n=8)
+            S.effect(t, "sfx", name="punch" if verb == "punch" else "hit_soft", gain=1.0)
+            reactions.append((t, a))
         elif verb == "fly":                          # {"h": 5 (studs), "dur"}: hover with a buzz bob
             fly_to(a, t, d.get("h", 5.0), d.get("dur", 0.6))
             S.effect(t, "sfx", name="whoosh", gain=0.5)
         elif verb == "land":
             fly_to(a, t, 0.0, d.get("dur", 0.45))
-        elif verb == "zap":                          # {"target": "jax" | "xy": [x, y]}: arms out, sparks fly
-            A.pose(a, t, "hold_forward", face=d.get("face", "evil"))
-            reactions.append((t, a))
+        elif verb == "zap":   # {"target": "jax" | "xy": [x, y]}: arms out, green energy in both hands, bolts fly
+            A.pose(a, t, "hold_forward", face=d.get("face", "evil")); reactions.append((t, a))
             ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
-            if d.get("target"):
-                tg = actors[d["target"]]
-                tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
-            else:
-                tx, ty = d.get("xy", (ax - math.sin(yw) * 4.0, ay + math.cos(yw) * 4.0))
-            for k in range(4):
-                f_ = (k + 1) / 4.0
-                S.effect(t + 0.06 * k, "sparkle", pos=(ax + (tx - ax) * f_, ay + (ty - ay) * f_, 3.0), n=3, area=0.6)
+            if d.get("target"): tg = actors[d["target"]]; tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
+            else: tx, ty = d.get("xy", (ax - math.sin(yw) * 4.0, ay + math.cos(yw) * 4.0))
+            col = d.get("color", "#3dff6a")
+            fx_, fy_, lx_, ly_ = -math.sin(yw), math.cos(yw), math.cos(yw), math.sin(yw)
+            for sd in (-1, 1):
+                S.effect(t - 0.35, "orb", pos=(ax + fx_ * 2.0 + sd * lx_ * 1.5, ay + fy_ * 2.0 + sd * ly_ * 1.5, 3.4),
+                         dur=0.9, size=0.42, color=col)
+            for k in range(6):
+                f_ = (k + 1) / 6.0
+                S.effect(t + 0.05 * k, "sparkle", pos=(ax + (tx - ax) * f_, ay + (ty - ay) * f_, 3.2), n=3, area=0.5, color=col)
             S.effect(t, "sfx", name="sparkle", gain=0.8)
+        elif verb == "power":   # {"dur": 1.5}: arms up, glowing green balls in both hands, sparks all around
+            A.pose(a, t, "both_arms_up", face=d.get("face", "evil")); reactions.append((t, a))
+            ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
+            col = d.get("color", "#3dff6a")
+            dur = d.get("dur", 1.5)
+            lx_, ly_ = math.cos(yw), math.sin(yw)
+            for sd in (-1, 1):
+                S.effect(t + 0.15, "orb", pos=(ax + sd * lx_ * 1.5, ay + sd * ly_ * 1.5, 5.7), dur=dur, size=0.55, color=col)
+            for k in range(int(dur * 4)):
+                S.effect(t + 0.25 * k, "sparkle", pos=(ax, ay, 4.0), n=4, area=2.2, color=col)
+            S.effect(t, "sfx", name="sparkle", gain=1.0)
         elif verb == "hide":
             a.show(t, False)
         elif verb == "vanish":                       # gone forever: poof of sparkles and the person disappears
