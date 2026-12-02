@@ -130,6 +130,81 @@ def _empty(name, collection, size=0.3):
     return e
 
 
+def _cloth_mat(name, color):
+    mat, nt, bsdf = _principled(name, 0.85)
+    c = lin(tuple(int(color.lstrip("#")[i:i + 2], 16) / 255.0 for i in (0, 2, 4)))
+    bsdf.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1)
+    try:
+        bsdf.inputs["Sheen Weight"].default_value = 0.4
+    except Exception:
+        pass
+    return mat
+
+
+def _solid(ob, thick):
+    m = ob.modifiers.new("solid", "SOLIDIFY")
+    m.thickness = thick
+    m.offset = 0.0
+    ob.modifiers.new("bevel", "BEVEL").width = thick * 0.4
+
+
+def _cape(name, spec, torso, col):
+    """A cloak hanging from the shoulders (avatar.json "cape": {"color", "length"}): mantle over the shoulders,
+    then a flared panel down the back to about the knees. Rigid with the torso."""
+    L = spec.get("length", 3.6)            # studs below the shoulder line
+    rows = 8
+    vs, fs = [], []
+    # mantle: from the front of the shoulders over the top to the back (z = top of torso)
+    prof = [(0.35, 1.08), (-0.1, 1.12), (-0.56, 1.05)]
+    for k in range(rows + 1):
+        u = k / rows
+        prof.append((-0.6 - 0.55 * u ** 1.3, 1.0 - L * u))
+    for y, z in prof:
+        w = 1.08 + 0.55 * max(0.0, (1.0 - z) / L)
+        n = 6
+        for j in range(n + 1):
+            x = -w + 2 * w * j / n
+            bulge = 0.12 * (1 - (x / w) ** 2) if z < 0.9 else 0.0
+            vs.append(Vector((x, y - bulge, z)))
+    n = 7
+    for r in range(len(prof) - 1):
+        for j in range(6):
+            a = r * n + j
+            fs.append((a, a + 1, a + n + 1, a + n))
+    me = bpy.data.meshes.new(name + "_cape")
+    me.from_pydata(vs, [], fs)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.materials.append(_cloth_mat(name + "_cape", spec.get("color", "#1F6B2E")))
+    ob = bpy.data.objects.new(name + "_cape", me)
+    col.objects.link(ob)
+    ob.parent = torso
+    _solid(ob, 0.08)
+    return ob
+
+
+def _hood(name, spec, head, col):
+    """A hood around the head, open at the front (avatar.json "hood": {"color"})."""
+    bb = [head.matrix_local.inverted() @ head.matrix_local @ Vector(c) for c in head.bound_box]
+    x0, x1 = min(v.x for v in bb) - 0.1, max(v.x for v in bb) + 0.1
+    y0, y1 = min(v.y for v in bb) - 0.12, max(v.y for v in bb) + 0.06
+    z0, z1 = min(v.z for v in bb) - 0.25, max(v.z for v in bb) + 0.18
+    zm = z1 + 0.22                          # pointed peak
+    yf = y1 - 0.02
+    vs = [Vector(v) for v in (
+        (x0, yf, z0), (x0, yf, z1), (0, yf, zm), (x1, yf, z1), (x1, yf, z0),        # front rim 0-4
+        (x0, y0, z0 - 0.15), (x0, y0, z1), (0, y0, zm), (x1, y0, z1), (x1, y0, z0 - 0.15))]  # back 5-9
+    fs = [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8), (5, 6, 7, 8, 9)]
+    me = bpy.data.meshes.new(name + "_hood")
+    me.from_pydata(vs, [], fs)
+    me.materials.append(_cloth_mat(name + "_hood", spec.get("color", "#1F6B2E")))
+    ob = bpy.data.objects.new(name + "_hood", me)
+    col.objects.link(ob)
+    ob.parent = head
+    _solid(ob, 0.07)
+    return ob
+
+
 def import_avatar(avatar_dir, name=None):
     data = json.load(open(os.path.join(avatar_dir, "avatar.json")))
     name = name or data["name"]
@@ -171,6 +246,11 @@ def import_avatar(avatar_dir, name=None):
         mat = accessory_material("%s_acc_%s" % (name, a["id"]), tex, a["tint"])
         ob = make_mesh("%s_%s" % (name, a["name"]), a, mat, col)
         ob.parent = parts[a["part"]]
+
+    if data.get("cape"):
+        _cape(name, data["cape"], parts["Torso"], col)
+    if data.get("hood"):
+        _hood(name, data["hood"], parts["Head"], col)
 
     return dict(root=root, joints=joints, parts=parts, collection=col, height=data.get("height", 1.0),
                 type=data.get("rig", "R6"), root_part=data.get("root_part", "Torso"), data=data)
