@@ -1448,6 +1448,18 @@ def build_effects(data):
             dur = max(2, int(round(e.get("dur", 1.0) * fps)))
             sz = e.get("size", 0.45)
             grow = e.get("grow")
+            halo = None
+            if sz > 1.5:                                        # big orbs: a soft see-through glow around a hot core
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+                halo = bpy.context.object
+                bpy.ops.object.shade_smooth()
+                halo.data.materials.append(_fx_mat("orbhalo", col, 2.0, 0.35))
+                halo.visible_shadow = False
+                halo.parent = ob
+                halo.scale = (1.45, 1.45, 1.45)
+                m_o = _fx_mat("orbcore", "#7dff8f", 5.0)
+                ob.data.materials[0] = m_o
+                _key_life(halo, f0, f0 + dur)
             _key_life(ob, f0, f0 + dur)
             for f in range(f0, f0 + dur + 1):
                 u = (f - f0) / dur

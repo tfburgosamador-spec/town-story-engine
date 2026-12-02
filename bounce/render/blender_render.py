@@ -616,8 +616,9 @@ def _apply_frame(scn, *_):
     fr = frames[i]
     for name, st in fr["actors"].items():
         vis = st.get("vis", True)
+        aura_on = st.get("aura", not rigs[name]["data"].get("aura", {}).get("hidden", False))
         for ob in rigs[name]["collection"].objects:
-            ob.hide_render = not vis
+            ob.hide_render = not vis or (bool(ob.get("aura")) and not aura_on)
         t_now = (scn.frame_current - 1) / data["fps"]
         for objs, t0, t1 in HELD.get(name, []):
             show = vis and t0 <= t_now <= t1

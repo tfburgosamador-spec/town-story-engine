@@ -778,6 +778,14 @@ def build_beat(plan, i):
             S.effect(t, "sfx", name="whoosh", gain=0.5)
         elif verb == "land":
             fly_to(a, t, 0.0, d.get("dur", 0.45))
+        elif verb == "aura":   # {"at": "w2", "until": "w6", "off": false}: the avatar's glowing aura shows (avatar.json
+            a.aura_keys = getattr(a, "aura_keys", None) or []        #   "aura" with "hidden": true starts it off)
+            a.aura_keys.append((t, not d.get("off", False)))
+            if "until" in d:
+                a.aura_keys.append((at(d["until"]), False))
+            if not d.get("off"):
+                px, py = a.value("root.x", t), a.value("root.y", t)
+                S.effect(t, "sparkle", pos=(px, py, 3.0), n=4, area=1.8, color=d.get("color", "#19ff3c"))
         elif verb == "tint":   # {"color": "#3fae3a", "to": 1, "dur": 1.0, "grow": 1.4}: body colour (and size) morph
             a.tint_color = d.get("color", "#3fae3a")
             a.tint_keys = getattr(a, "tint_keys", None) or []

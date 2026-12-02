@@ -219,11 +219,11 @@ def _aura(name, spec, parts, col):
     em.inputs["Strength"].default_value = spec.get("strength", 4.0)
     tr = nt.nodes.new("ShaderNodeBsdfTransparent")
     lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.45
-    mx = nt.nodes.new("ShaderNodeMath")
+    lw.inputs["Blend"].default_value = 0.5
+    mx = nt.nodes.new("ShaderNodeMath")                 # only the silhouette glows: clamp((facing - 0.45) * 2.2)
     mx.operation = "MULTIPLY_ADD"
-    mx.inputs[1].default_value = 0.85
-    mx.inputs[2].default_value = 0.12
+    mx.inputs[1].default_value = 2.2
+    mx.inputs[2].default_value = -0.99
     mx.use_clamp = True
     nt.links.new(lw.outputs["Facing"], mx.inputs[0])
     mix = nt.nodes.new("ShaderNodeMixShader")

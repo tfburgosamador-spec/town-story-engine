@@ -676,6 +676,13 @@ class Scene:
                         else:
                             break
                     fr["actors"][a.name]["bug"] = round(g, 4)
+                if getattr(a, "aura_keys", None):                     # plan_story "aura": glow on/off
+                    on = None
+                    for (t0, v) in sorted(a.aura_keys):
+                        if t >= t0:
+                            on = v
+                    if on is not None:
+                        fr["actors"][a.name]["aura"] = on
                 for attr, key, g0 in (("tint_keys", "tint", 0.0), ("scale_keys", "scale", 1.0)):   # plan_story tint
                     ks = getattr(a, attr, None)
                     if not ks:
