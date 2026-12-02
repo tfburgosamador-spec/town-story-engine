@@ -75,6 +75,7 @@ PROPS = {
     "cake_smashed": dict(size=(4.2, 3.4, 0.4)),
     "old_box":      dict(size=(2.4, 1.9, 2.4)),
     "iron_mask":    dict(size=(1.2, 0.4, 1.3), hand=True),
+    "hammer":       dict(size=(1.7, 0.95, 2.85), hand=True, grip=(0.0, 0.0, -1.3), hold_rot=(180.0, 0.0, 0.0)),
 }
 HAND = {k for k, v in PROPS.items() if v.get("hand")}
 

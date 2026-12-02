@@ -125,10 +125,11 @@ for name, avatar in data["actors"].items():
     if _sc:
         rig["root"].scale = (_sc, _sc, _sc)
     rigs[name] = rig
+    rig["base_scale"] = _sc or 1.0
     if os.path.isdir(os.path.join(adir, "faces")):     # optional: this avatar's own versions of each face (masks)
         AV_FACES[name] = os.path.join(adir, "faces")
     for ob in rig["collection"].objects:
-        if ob.type == "MESH":
+        if ob.type == "MESH" and not ob.get("aura"):
             ob.visible_shadow = True
 
 # hand props (phone / camera) on the right hand, shown in their windows; belly shell for heavy characters
@@ -169,6 +170,29 @@ def _hand_item(kind, arm):
             bx("camera_ring", (0.5, 0.06, 0.5), (-0.3, 1.12, -1.15), "#c0c4cc"),
             bx("camera_flash", (0.3, 0.1, 0.18), (-0.55, 0.78, -0.8), "#f8fafc", 0.6)]
 
+
+# tint (plan_story "tint"): every body/head material of that actor mixes toward a colour, keyed per frame
+TINT = {}
+for aname, tcol in (data.get("tints") or {}).items():
+    nodes = []
+    for m in {s.material for ob in rigs[aname]["collection"].objects if ob.type == "MESH" for s in ob.material_slots
+              if s.material and "_acc_" not in s.material.name and not ob.get("aura")}:
+        nt = m.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            continue
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.inputs[7].default_value = bsets.hexcol(tcol)
+        inp = bsdf.inputs["Base Color"]
+        if inp.links:
+            nt.links.new(inp.links[0].from_socket, mix.inputs[6])
+        else:
+            mix.inputs[6].default_value = inp.default_value[:]
+        nt.links.new(mix.outputs[2], inp)
+        mix.inputs[0].default_value = 0.0
+        nodes.append(mix)
+    TINT[aname] = nodes
 
 for aname, items in (data.get("held") or {}).items():
     arm = rigs[aname]["parts"].get("Right Arm")
@@ -570,6 +594,13 @@ for i, fr in enumerate(frames):
         r.keyframe_insert("rotation_euler", frame=f)
         r.hide_render = not st.get("vis", True)
         r.keyframe_insert("hide_render", frame=f)
+        if "scale" in st:
+            sc_ = rig["base_scale"] * st["scale"]
+            r.scale = (sc_, sc_, sc_)
+            r.keyframe_insert("scale", frame=f)
+        for mix in TINT.get(name, []):
+            mix.inputs[0].default_value = st.get("tint", 0.0)
+            mix.inputs[0].keyframe_insert("default_value", frame=f)
         for part, e in st["joints"].items():
             j = rig["joints"][part]
             j.rotation_mode = JOINT_ORDER.get(part, "XYZ")

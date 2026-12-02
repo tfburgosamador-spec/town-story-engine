@@ -652,12 +652,20 @@ def iron_mask(k):
         k.sphere(0.07, (x, 0.18, 1.15), "#5b6068")                                 # rivets
 
 
+def hammer(k):
+    k.cyl(0.16, 2.0, (0, 0, 1.0), "#6b4423", sides=10, rough=0.8, bevel=0.02)               # leather-wrapped handle
+    k.cyl(0.2, 0.25, (0, 0, 0.12), "#9aa3ad", sides=10, rough=0.3, bevel=0.03)              # pommel
+    k.box((1.7, 0.95, 0.95), (0, 0, 2.35), "#9aa3ad", rough=0.25, bevel=0.1)                # big square head
+    for x in (-0.86, 0.86):
+        k.box((0.06, 0.8, 0.8), (x, 0, 2.35), "#6b737d", rough=0.3, bevel=0.0)              # face plates
+
+
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
     "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
     "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
-    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask").split()}
+    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask hammer").split()}
 
 
 def build(name, parent=None):

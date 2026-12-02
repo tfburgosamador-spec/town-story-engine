@@ -1357,6 +1357,15 @@ def _ease_out(u):
     return 1 - (1 - u) ** 3
 
 
+def _fx_mat(kind, col, strength, alpha=1.0):
+    key = "%s_%s_%g_%g" % (kind, col, strength, alpha)
+    m = bpy.data.materials.get(key)
+    if m is None:
+        m = emit_mat(key, col, strength, alpha)
+        m.name = key
+    return m
+
+
 def build_effects(data):
     fps = data["fps"]
     rng = random.Random(3)
@@ -1424,24 +1433,147 @@ def build_effects(data):
                 for j, sc in enumerate(seq):
                     ob.scale = (sz * sc, sz * sc, sz * sc)
                     ob.keyframe_insert("scale", frame=fs + j)
-        elif kind == "orb":
-            col = e.get("color", "#19ff3c")
-            m_o = bpy.data.materials.get("orb_" + col) or emit_mat("orb_" + col, col, 4.0)
-            m_o.name = "orb_" + col
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
+        elif kind == "orb":     # glowing ball; optional "grow" (s from tiny to full), "to" + "fly" [t0, t1] (s, beat-
+            col = e.get("color", "#19ff3c")                    # relative to the orb's t): flies there in a straight line
+            m_o = _fx_mat("orb", col, e.get("strength", 4.0))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3 if e.get("size", 0.45) > 1.5 else 2, radius=1)
             ob = bpy.context.object
             bpy.ops.object.shade_smooth()
             ob.data.materials.append(m_o)
             ob.visible_shadow = False
-            ob.location = Vector(e["pos"])
+            p0 = Vector(e["pos"])
+            p1 = Vector(e["to"]) if e.get("to") else p0
+            fl0, fl1 = e.get("fly", (0.0, 0.0))
+            ob.location = p0
             dur = max(2, int(round(e.get("dur", 1.0) * fps)))
             sz = e.get("size", 0.45)
+            grow = e.get("grow")
             _key_life(ob, f0, f0 + dur)
             for f in range(f0, f0 + dur + 1):
                 u = (f - f0) / dur
-                s_ = sz * min(1.0, 0.3 + u * 6) * (1.0 + 0.18 * math.sin(f * 1.7))
+                ts = (f - f0) / fps
+                g_ = min(1.0, 0.05 + ts / grow) if grow else min(1.0, 0.3 + u * 6)
+                s_ = sz * g_ * (1.0 + 0.18 * math.sin(f * 1.7))
                 ob.scale = (s_, s_, s_)
                 ob.keyframe_insert("scale", frame=f)
+                if e.get("to"):
+                    w = 0.0 if ts <= fl0 else 1.0 if ts >= fl1 else (ts - fl0) / max(1e-3, fl1 - fl0)
+                    ob.location = p0.lerp(p1, w * w)
+                    ob.keyframe_insert("location", frame=f)
+        elif kind == "beam":    # glowing rod from "a" to "b" (webs, energy bolts, speed lines, lightning)
+            a_, b_ = Vector(e["a"]), Vector(e["b"])
+            d_ = b_ - a_
+            L = max(0.01, d_.length)
+            m_b = _fx_mat("beam", e.get("color", "#19ff3c"), e.get("strength", 5.0))
+            me = bpy.data.meshes.new("beam")
+            n_ = 8
+            vs = [(math.cos(2 * math.pi * j / n_), math.sin(2 * math.pi * j / n_), z) for z in (0.0, 1.0) for j in range(n_)]
+            fs_ = [(j, (j + 1) % n_, n_ + (j + 1) % n_, n_ + j) for j in range(n_)]
+            me.from_pydata(vs, [], fs_ + [tuple(range(n_ - 1, -1, -1)), tuple(range(n_, 2 * n_))])
+            me.materials.append(m_b)
+            ob = _link(bpy.data.objects.new("beam", me))
+            ob.visible_shadow = False
+            ob.location = a_
+            ob.rotation_mode = "QUATERNION"
+            ob.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d_.normalized())
+            dur = max(2, int(round(e.get("dur", 0.6) * fps)))
+            grow = max(1, int(round(e.get("grow", 0.1) * fps)))
+            rad = e.get("radius", 0.2)
+            wob = e.get("wobble", 0.15)
+            _key_life(ob, f0, f0 + dur)
+            for f in range(f0, f0 + dur + 1):
+                u = (f - f0) / dur
+                ug = min(1.0, (f - f0) / grow)
+                fade = 1.0 if u < 0.7 else max(0.05, 1 - (u - 0.7) / 0.3)
+                r_ = rad * fade * (1.0 + wob * math.sin(f * 2.3))
+                ob.scale = (r_, r_, L * ug)
+                ob.keyframe_insert("scale", frame=f)
+        elif kind == "blast":   # huge glowing ball that bursts out and fades (explosions, lightning flash)
+            m_x = _fx_mat("blast", e.get("color", "#19ff3c"), e.get("strength", 3.0), e.get("alpha", 0.8))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+            ob = bpy.context.object
+            bpy.ops.object.shade_smooth()
+            ob.data.materials.append(m_x)
+            ob.visible_shadow = False
+            ob.location = Vector(e["pos"])
+            dur = max(3, int(round(e.get("dur", 1.0) * fps)))
+            sz = e.get("size", 10.0)
+            _key_life(ob, f0, f0 + dur)
+            for f in range(f0, f0 + dur + 1):
+                u = (f - f0) / dur
+                s_ = sz * (_ease_out(min(1.0, u / 0.35)) * (1.0 if u < 0.6 else max(0.02, 1 - (u - 0.6) / 0.4) ** 0.7))
+                s_ = max(0.01, s_)
+                ob.scale = (s_, s_, s_ * e.get("flat", 1.0))
+                ob.keyframe_insert("scale", frame=f)
+        elif kind == "debris":  # chunks thrown out of "pos" that arc and fall (explosions)
+            cols = e.get("colors", ["#c4523f", "#b14634", "#efe2da", "#8a8f98"])
+            mats_ = [bpy.data.materials.get("debris_" + c) or mat("debris_" + c, c, 0.8) for c in cols]
+            n = e.get("n", 30)
+            dur = max(4, int(round(e.get("dur", 1.6) * fps)))
+            spread, up, sz0 = e.get("spread", 30.0), e.get("up", 30.0), e.get("size", 2.0)
+            area = Vector(e.get("area", (10.0, 6.0, 6.0)))
+            for i in range(n):
+                p0 = Vector(e["pos"]) + Vector((rng.uniform(-1, 1) * area.x, rng.uniform(-1, 1) * area.y, rng.uniform(0, 1) * area.z))
+                a = rng.uniform(0, 2 * math.pi)
+                v = Vector((math.cos(a) * spread * rng.uniform(0.3, 1.0), math.sin(a) * spread * rng.uniform(0.3, 1.0) + e.get("push", 0.0),
+                            up * rng.uniform(0.5, 1.2)))
+                sz = sz0 * rng.uniform(0.4, 1.2)
+                ob = box("debris", p0, (sz, sz * rng.uniform(0.5, 1.0), sz * rng.uniform(0.4, 0.9)), mats_[i % len(mats_)], bevel=0)
+                spin = Vector((rng.uniform(-9, 9), rng.uniform(-9, 9), rng.uniform(-9, 9)))
+                _key_life(ob, f0, f0 + dur)
+                for f in range(f0, f0 + dur + 1):
+                    ts = (f - f0) / fps
+                    p = p0 + v * ts + Vector((0, 0, -40.0 * ts * ts))
+                    p.z = max(sz * 0.3, p.z)
+                    ob.location = p
+                    ob.rotation_euler = spin * ts
+                    ob.keyframe_insert("location", frame=f)
+                    ob.keyframe_insert("rotation_euler", frame=f)
+        elif kind == "wreck":   # the named set pieces vanish at t and a smoking rubble field takes their place
+            prefixes = tuple(e.get("prefixes", ("school",)))
+            region = e.get("region", (-76, -61, 76, -35))
+            for ob in list(bpy.data.objects):
+                x0, y0, x1, y1 = region
+                in_reg = ob.type == "FONT" and x0 <= ob.location.x <= x1 and y0 <= ob.location.y <= y1 + 1.0
+                if (ob.name.startswith(prefixes) and ob.type == "MESH") or in_reg:
+                    ob.hide_render = False
+                    ob.keyframe_insert("hide_render", frame=max(0, f0 - 1))
+                    ob.hide_render = True
+                    ob.keyframe_insert("hide_render", frame=f0)
+                    ob["wrecked"] = True
+            x0, y0, x1, y1 = region
+            cols = e.get("colors", ["#c4523f", "#b14634", "#a0412f", "#efe2da", "#6b6f78", "#3b3f46"])
+            mats_ = [bpy.data.materials.get("rubble_" + c) or mat("rubble_" + c, c, 0.85) for c in cols]
+            Rb = Batch("rubble")
+            for i in range(e.get("n", 260)):
+                x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+                h = rng.uniform(0.6, 3.2) * (1.0 + 1.4 * max(0.0, 1 - abs(x) / (x1 - x0) * 2))
+                Rb.box((x, y, h / 2 * rng.uniform(0.3, 1.0)), (rng.uniform(1.5, 6.0), rng.uniform(1.5, 5.0), h),
+                       mats_[i % len(mats_)], yaw=rng.uniform(0, 90))
+            for k_ in range(9):                                   # broken wall stumps
+                x = x0 + (x1 - x0) * (k_ + 0.5) / 9 + rng.uniform(-4, 4)
+                Rb.box((x, y1 - 1.0, 3.0), (rng.uniform(4, 9), 1.2, rng.uniform(3, 9)), mats_[k_ % 3])
+            for ob in Rb.build(shadows=True):
+                if True:
+                    ob.hide_render = True
+                    ob.keyframe_insert("hide_render", frame=max(0, f0 - 1))
+                    ob.hide_render = False
+                    ob.keyframe_insert("hide_render", frame=f0)
+            m_f = _fx_mat("fire", e.get("fire", "#19ff3c"), 6.0)
+            end = int(round(e.get("until", 30.0) * fps)) + 1
+            for i in range(e.get("fires", 14)):                 # flickering green flames on the rubble
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1)
+                ob = bpy.context.object
+                ob.data.materials.append(m_f)
+                ob.visible_shadow = False
+                ob.location = (rng.uniform(x0 + 5, x1 - 5), rng.uniform(y0 + 3, y1 - 2), 1.5)
+                sz = rng.uniform(1.0, 2.4)
+                ph = rng.uniform(0, 6)
+                _key_life(ob, f0, end)
+                for f in range(f0, end + 1, 2):
+                    fl = 1.0 + 0.3 * math.sin(f * 0.9 + ph) + 0.15 * math.sin(f * 2.3 + ph)
+                    ob.scale = (sz * 0.8, sz * 0.8, sz * 1.6 * fl)
+                    ob.keyframe_insert("scale", frame=f)
         elif kind == "impact":
             nlines = e.get("n", 7)
             rad = e.get("radius", 1.6)

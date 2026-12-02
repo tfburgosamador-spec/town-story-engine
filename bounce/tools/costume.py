@@ -247,7 +247,35 @@ def giant_paint(part, x, y, z, nx, ny, nz, out):
     return out
 
 
+def thor_paint(part, x, y, z, nx, ny, nz, out):
+    """Thunder god: dark scale armour with two rows of silver discs, silver bracers, grey trousers, brown boots."""
+    dark, dark2, silver, silver_d = hexc("#23262E"), hexc("#30343E"), hexc("#C9CED6"), hexc("#7D848E")
+    grey, boot, skin = hexc("#4A4E57"), hexc("#5A3A22"), hexc("#F2CBA8")
+    front, back = nz < -0.7, nz > 0.7
+    if part == "Torso":
+        out[:] = dark
+        out[(np.mod(y * 6 + np.where(np.mod(np.floor(x * 6), 2) > 0, 0.5, 0.0), 1.0) < 0.12)] = dark2   # scales
+        for cx in (-0.42, 0.42):
+            for cy in (0.55, 0.05, -0.45):
+                r = np.hypot(x - cx, y - cy)
+                out[front & (r < 0.2)] = silver
+                out[front & (r < 0.2) & (r > 0.15)] = silver_d
+        out[(y < -0.72)] = hexc("#3B2A1E")                                                # belt
+    if part in ("Left Arm", "Right Arm"):
+        out[:] = dark
+        out[y > 0.55] = silver_d                                                          # shoulder plate
+        out[(y < -0.1) & (y > -0.75)] = silver                                            # bracers
+        out[(y < -0.1) & (y > -0.75) & (np.mod(y * 8, 1.0) < 0.15)] = silver_d
+        out[y < -0.75] = skin                                                             # hands
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = grey
+        out[y < -0.3] = boot
+        out[(y < -0.3) & (y > -0.38)] = hexc("#3B2A1E")
+    return out
+
+
 COSTUMES = {
+    "thor": thor_paint,
     "jax_hero": quicksilver_paint,
     "mia_hero": spider_paint,
     "ben_hero": banner_paint,

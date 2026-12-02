@@ -676,13 +676,28 @@ class Scene:
                         else:
                             break
                     fr["actors"][a.name]["bug"] = round(g, 4)
+                for attr, key, g0 in (("tint_keys", "tint", 0.0), ("scale_keys", "scale", 1.0)):   # plan_story tint
+                    ks = getattr(a, attr, None)
+                    if not ks:
+                        continue
+                    g = g0
+                    for (t0, val, dur) in sorted(ks):
+                        if t >= t0 + dur:
+                            g = val
+                        elif t > t0:
+                            g = g + (val - g) * (t - t0) / dur
+                            break
+                        else:
+                            break
+                    fr["actors"][a.name][key] = round(g, 4)
             frames.append(fr)
         _hide_blocking_extras(self, frames)
         extra = {"look": self.look} if self.look else {}
         return dict(name=self.name, fps=fps, set=self.set, frames=frames, **extra, joint_order=JOINT_ORDER,
                     actors={a.name: a.avatar for a in self.actors},
                     captions=self.captions, effects=self.effects, props=self.props, events=self.events(),
-                    held={a.name: a.held for a in self.actors if getattr(a, "held", None)})
+                    held={a.name: a.held for a in self.actors if getattr(a, "held", None)},
+                    tints={a.name: a.tint_color for a in self.actors if getattr(a, "tint_color", None)})
 
     def collisions(self, fps=12, shrink=0.35, min_overlap=0.25, skip_extras=True):
         """Body-overlap check: pairs of visible actors whose posed boxes (shrunk by `shrink` studs) overlap by more

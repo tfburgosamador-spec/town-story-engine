@@ -205,6 +205,50 @@ def _hood(name, spec, head, col):
     return ob
 
 
+def _aura(name, spec, parts, col):
+    """A glowing rim around the whole body (avatar.json "aura": {"color", "strength", "size"}): a slightly bigger
+    see-through shell on every body part that glows at its edges (speedster glow)."""
+    mat = bpy.data.materials.new(name + "_aura")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    c = lin(tuple(int(spec.get("color", "#59B8FF").lstrip("#")[i:i + 2], 16) / 255.0 for i in (0, 2, 4)))
+    em.inputs["Color"].default_value = (c[0], c[1], c[2], 1)
+    em.inputs["Strength"].default_value = spec.get("strength", 4.0)
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.45
+    mx = nt.nodes.new("ShaderNodeMath")
+    mx.operation = "MULTIPLY_ADD"
+    mx.inputs[1].default_value = 0.85
+    mx.inputs[2].default_value = 0.12
+    mx.use_clamp = True
+    nt.links.new(lw.outputs["Facing"], mx.inputs[0])
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mx.outputs[0], mix.inputs[0])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    try:
+        mat.surface_render_method = "BLENDED"
+    except Exception:
+        pass
+    mat.use_backface_culling = True
+    sz = spec.get("size", 1.14)
+    for pname, ob in parts.items():
+        me = ob.data.copy()
+        me.materials.clear()
+        me.materials.append(mat)
+        sh = bpy.data.objects.new(ob.name + "_aura", me)
+        col.objects.link(sh)
+        sh.parent = ob
+        sh.scale = (sz, sz * (1.0 + (sz - 1.0) * 0.5), sz) if pname != "Head" else (sz * 1.05,) * 3
+        sh.visible_shadow = False
+        sh["aura"] = 1
+
+
 def import_avatar(avatar_dir, name=None):
     data = json.load(open(os.path.join(avatar_dir, "avatar.json")))
     name = name or data["name"]
@@ -251,6 +295,8 @@ def import_avatar(avatar_dir, name=None):
         _cape(name, data["cape"], parts["Torso"], col)
     if data.get("hood"):
         _hood(name, data["hood"], parts["Head"], col)
+    if data.get("aura"):
+        _aura(name, data["aura"], parts, col)
 
     return dict(root=root, joints=joints, parts=parts, collection=col, height=data.get("height", 1.0),
                 type=data.get("rig", "R6"), root_part=data.get("root_part", "Torso"), data=data)

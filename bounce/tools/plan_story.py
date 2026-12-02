@@ -493,6 +493,22 @@ def build_beat(plan, i):
             gait = "walk" if verb == "walk" else verb
             W.walk(a, t, d["to"][0], d["to"][1], scene=S, gait=gait, stop_at_end=d.get("stop", verb != "run"))
             walkers.append((t, a))
+            if d.get("trail"):                       # speedster: glowing speed lines stream off the body
+                col = d["trail"] if isinstance(d["trail"], str) else "#59b8ff"
+                px, py = a.value("root.x", t), a.value("root.y", t)
+                tt = t + 0.06
+                while tt < dur - 0.05:
+                    qx, qy = a.value("root.x", tt), a.value("root.y", tt)
+                    if math.hypot(qx - px, qy - py) > 0.25:
+                        for z_ in (1.4, 2.9, 4.3):
+                            S.effect(tt, "beam", a=(px, py, z_), b=(qx, qy, z_), radius=0.09, dur=0.35, grow=0.02,
+                                     color=col, strength=6.0, wobble=0.0)
+                        S.effect(tt, "sparkle", pos=(qx, qy, 3.0), n=1, area=0.6, size=0.5, color=col)
+                    elif tt > t + 0.5:
+                        break
+                    px, py = qx, qy
+                    tt += 0.06
+                S.effect(t, "sfx", name="whoosh", gain=0.7)
             if d.get("plow"):                        # sunk and moving: floor chunks and dust kick up along the path
                 px, py = a.value("root.x", t), a.value("root.y", t)
                 tt = t + 0.15
@@ -762,10 +778,76 @@ def build_beat(plan, i):
             S.effect(t, "sfx", name="whoosh", gain=0.5)
         elif verb == "land":
             fly_to(a, t, 0.0, d.get("dur", 0.45))
+        elif verb == "tint":   # {"color": "#3fae3a", "to": 1, "dur": 1.0, "grow": 1.4}: body colour (and size) morph
+            a.tint_color = d.get("color", "#3fae3a")
+            a.tint_keys = getattr(a, "tint_keys", None) or []
+            a.tint_keys.append((t, d.get("to", 1.0), d.get("dur", 1.0)))
+            if d.get("grow"):
+                a.scale_keys = getattr(a, "scale_keys", None) or []
+                a.scale_keys.append((t, d["grow"], d.get("dur", 1.0)))
+            px, py = a.value("root.x", t), a.value("root.y", t)
+            for k in range(int(d.get("dur", 1.0) / 0.2) + 1):
+                S.effect(t + 0.2 * k, "sparkle", pos=(px, py, 3.0 + 0.6 * k), n=3, area=1.8, color=a.tint_color)
+            S.effect(t, "sfx", name="rise", gain=0.8)
+            reactions.append((t, a))
+        elif verb == "web":    # {"target": "me", "until": "w6", "wrap": true}: arm out, a web line shoots to them
+            tg = actors[d["target"]]
+            busy.add(d["target"])
+            tx, ty = tg.value("root.x", t + 0.1), tg.value("root.y", t + 0.1)
+            W.face(a, t - 0.25, tx, ty + CHEAT, scene=S)
+            A.pose(a, t - 0.05, {"rarm.swing": 95, "rarm.raise": 0, "torso.twist": -10}, face=d.get("face", "evil"))
+            ax, ay = a.value("root.x", t), a.value("root.y", t)
+            yw = math.atan2(-(tx - ax), (ty - ay))
+            hx, hy = ax - math.sin(yw) * 2.2 + math.cos(yw) * 0.9, ay + math.cos(yw) * 2.2 + math.sin(yw) * 0.9
+            t_end = at(d["until"]) if "until" in d else min(dur, t + 1.0)
+            S.effect(t, "beam", a=(hx, hy, 3.7), b=(tx, ty, 3.4), radius=0.07, dur=max(0.4, t_end - t), grow=0.12,
+                     color="#f4f6fa", strength=1.6, wobble=0.0)
+            S.effect(t + 0.12, "sparkle", pos=(tx, ty, 3.4), n=3, area=0.5, color="#ffffff")
+            S.effect(t, "sfx", name="whoosh", gain=0.8)
+            if d.get("wrap"):                         # sticky web strands wrapped round the target
+                for k, (z0, z1, sd) in enumerate(((1.0, 4.6, 1), (1.0, 4.6, -1), (2.0, 2.2, 1), (3.6, 3.8, -1), (0.6, 0.8, 1))):
+                    S.effect(t + 0.15 + 0.06 * k, "beam", a=(tx - 1.3 * sd, ty + 0.9, z0), b=(tx + 1.3 * sd, ty + 0.9, z1),
+                             radius=0.06, dur=max(0.4, dur - t - 0.2), grow=0.08, color="#f4f6fa", strength=1.4, wobble=0.0)
+                A.pose(tg, t + 0.15, {"arms.swing": (5, 5), "arms.raise": (-8, -8)}, face=d.get("target_face", "scared"))
+            if t_end < dur - 0.3:
+                A.pose(a, t_end, "neutral")
+            reactions.append((t, a))
+        elif verb == "charge":   # {"dur": 2, "size": 3.5}: arms up, a giant green ball of energy swells over the head
+            A.pose(a, t, "both_arms_up", face=d.get("face", "evil")); reactions.append((t, a))
+            ax, ay = a.value("root.x", t), a.value("root.y", t)
+            col = d.get("color", "#19ff3c")
+            sz = d.get("size", 3.5)
+            hold = d.get("dur", 2.0)
+            S.effect(t, "orb", pos=(ax, ay, 7.0 + sz), dur=hold, size=sz, grow=hold * 0.7, color=col, strength=5.0,
+                     to=d.get("to"), fly=d.get("fly", (hold, hold)))
+            for k in range(int(hold * 5)):
+                S.effect(t + 0.2 * k, "sparkle", pos=(ax, ay, 7.0 + sz), n=3, area=sz * 1.2, color=col)
+            S.effect(t, "sfx", name="rise", gain=1.0)
+            S.effect(t + hold * 0.5, "sfx", name="sparkle", gain=1.0)
+        elif verb == "lightning":   # {"xy": [x, y]}: a jagged bolt from the sky, a white flash, dust
+            import random as _rnd
+            rr = _rnd.Random(i * 31 + 7)
+            x, y = d.get("xy", (a.value("root.x", t), a.value("root.y", t)))
+            pts = [(x + rr.uniform(-3, 3), y + rr.uniform(-2, 2), 70.0)]
+            for k in range(1, 8):
+                zz = 70.0 * (1 - k / 8)
+                pts.append((x + rr.uniform(-2.5, 2.5) * (1 - k / 8), y + rr.uniform(-1.5, 1.5) * (1 - k / 8), zz))
+            pts.append((x, y, 0.0))
+            for k in range(len(pts) - 1):
+                S.effect(t, "beam", a=pts[k], b=pts[k + 1], radius=0.45, dur=0.45, grow=0.01, color="#d8ecff",
+                         strength=12.0, wobble=0.3)
+            S.effect(t, "blast", pos=(x, y, 1.0), size=d.get("flash", 7.0), dur=0.5, color="#bfe0ff", strength=6.0, alpha=0.6)
+            S.effect(t + 0.05, "dust", pos=(x, y, 0.0), n=10, spread=4.0, size=0.9)
+            S.effect(t, "impact", pos=(x, y, 0.0), radius=4.0, n=10, style="ground")
+            S.effect(t, "sfx", name="thunder", gain=1.2)
         elif verb == "zap":   # {"target": "jax" | "xy": [x, y]}: arms out, green energy in both hands, bolts fly
             A.pose(a, t, "hold_forward", face=d.get("face", "evil")); reactions.append((t, a))
             ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
-            if d.get("target"): tg = actors[d["target"]]; tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
+            if d.get("target"):
+                tg = actors[d["target"]]; tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
+                if d.get("turn", True):
+                    W.face(a, t - 0.3, tx, ty + CHEAT, scene=S)
+                    yw = math.radians(a.value("root.yaw", t))
             else: tx, ty = d.get("xy", (ax - math.sin(yw) * 4.0, ay + math.cos(yw) * 4.0))
             col = d.get("color", "#19ff3c")
             fx_, fy_, lx_, ly_ = -math.sin(yw), math.cos(yw), math.cos(yw), math.sin(yw)
@@ -775,7 +857,12 @@ def build_beat(plan, i):
             for k in range(6):
                 f_ = (k + 1) / 6.0
                 S.effect(t + 0.05 * k, "sparkle", pos=(ax + (tx - ax) * f_, ay + (ty - ay) * f_, 3.2), n=3, area=0.5, color=col)
-            S.effect(t, "sfx", name="sparkle", gain=0.8)
+            for sd in (-1, 1):                         # an energy bolt from each hand to the target
+                S.effect(t, "beam", a=(ax + fx_ * 2.0 + sd * lx_ * 1.5, ay + fy_ * 2.0 + sd * ly_ * 1.5, 3.4),
+                         b=(tx, ty, 3.2), radius=0.2, dur=0.55, grow=0.08, color=col, strength=6.0)
+            S.effect(t + 0.08, "impact", pos=(tx, ty, 3.2), radius=1.6, n=8)
+            S.effect(t + 0.08, "sparkle", pos=(tx, ty, 3.2), n=5, area=1.2, color=col)
+            S.effect(t, "sfx", name="zap", gain=0.9)
         elif verb == "power":   # {"dur": 1.5}: arms up, glowing green balls in both hands, sparks all around
             A.pose(a, t, "both_arms_up", face=d.get("face", "evil")); reactions.append((t, a))
             ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
@@ -823,6 +910,10 @@ def build_beat(plan, i):
         tr = t_ + d.get("hold", 1.6)
         if tr < nxt - 0.3 and tr < dur - 0.4:
             A.pose(actors[d["who"]], tr, "neutral")
+    for e in b.get("fx", []):                        # raw effects: {"kind": "blast", "at": "w3", "pos": [...], ...}
+        e = dict(e)
+        kind = e.pop("kind")
+        S.effect(at(e.pop("at", 0.0)), kind, **e)
     add_turkeys(S, b, at, actors)
     add_followers(S, b, at, actors, cast, i)
     for (na, nb, c0, c1) in b.get("contacts", []):  # intended touching: [["kai", "red", "w8", "w12"]] (holding hands)
