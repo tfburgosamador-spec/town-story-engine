@@ -94,10 +94,51 @@ def villain_faces(avatar, glow_on=("evil", "furious", "angry", "scream")):
     calm.save(os.path.join(d, "face.png"))
 
 
+def spider_mask():
+    """Full red mask with big white lenses and black web lines; same for every expression."""
+    im = Image.new("RGBA", (S, S), (201, 22, 30, 255))
+    d = ImageDraw.Draw(im)
+    c = (S // 2, S // 2 - 40)
+    import math
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        d.line([c, (c[0] + math.cos(a) * S, c[1] + math.sin(a) * S)], fill=(17, 17, 17, 255), width=8)
+    for r in range(90, S, 110):
+        d.ellipse([c[0] - r, c[1] - r * 0.9, c[0] + r, c[1] + r * 0.9], outline=(17, 17, 17, 255), width=8)
+    for sx in (-1, 1):
+        cx = S // 2 + sx * 215
+        pts = [(cx - sx * 150, 520), (cx - sx * 40, 300), (cx + sx * 175, 330), (cx + sx * 150, 560)]
+        d.polygon(pts, fill=(17, 17, 17, 255))
+        pts2 = [(cx - sx * 120, 505), (cx - sx * 30, 325), (cx + sx * 150, 350), (cx + sx * 128, 540)]
+        d.polygon(pts2, fill=(245, 248, 255, 255))
+    return im
+
+
+def plain(avatar):
+    """No mask: drop the avatar's faces folder and put its own face back."""
+    d = os.path.join(AV, avatar)
+    if os.path.isdir(os.path.join(d, "faces")):
+        shutil.rmtree(os.path.join(d, "faces"))
+    if os.path.exists(os.path.join(d, "face_orig.png")):
+        shutil.copyfile(os.path.join(d, "face_orig.png"), os.path.join(d, "face.png"))
+
+
+def full_mask(avatar, im):
+    d = os.path.join(AV, avatar)
+    out = os.path.join(d, "faces")
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(FACES):
+        im.save(os.path.join(out, f))
+    im.save(os.path.join(out, "default.png"))
+    orig = os.path.join(d, "face_orig.png")
+    if not os.path.exists(orig):
+        shutil.copyfile(os.path.join(d, "face.png"), orig)
+    im.save(os.path.join(d, "face.png"))
+
+
 if __name__ == "__main__":
-    hero_faces("jax_hero", (110, 10, 18, 255), (255, 210, 58, 255))
-    hero_faces("mia_hero", (18, 38, 100, 255), (232, 238, 248, 255))
-    for b in ("ben_hero", "ben_tiny", "ben_giant"):
-        hero_faces(b, (51, 22, 80, 255), (91, 209, 91, 255))
+    for a in ("jax_hero", "ben_hero", "ben_tiny", "ben_giant"):
+        plain(a)                         # speedster and the giant show their faces
+    full_mask("mia_hero", spider_mask())
     villain_faces("gloom")
     print("faces done")

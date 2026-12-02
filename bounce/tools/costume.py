@@ -155,16 +155,106 @@ def doom_paint(part, x, y, z, nx, ny, nz, out):
     return out
 
 
+def quicksilver_paint(part, x, y, z, nx, ny, nz, out):
+    """Speedster: pale blue suit, darker blue sides, a big white zigzag bolt across the chest, silver boots."""
+    blue, dark, white, silver = hexc("#5FB2EE"), hexc("#25639E"), hexc("#F4F8FF"), hexc("#B8C2CC")
+    front, back = nz < -0.7, nz > 0.7
+    side = np.abs(nx) > 0.7
+    out[:] = np.where(side[..., None], dark, blue)
+    if part == "Torso":
+        u = y + 0.9 * x                                     # zigzag band falling from left shoulder to right hip
+        zz = 0.18 * np.sign(np.sin(x * 5.0)) * np.abs(np.sin(x * 5.0)) ** 0.3
+        out[(front | back) & (np.abs(u - zz) < 0.22)] = white
+        out[(front | back) & (np.abs(u - zz) < 0.22) & (np.abs(u - zz) > 0.16)] = dark
+    if part in ("Left Arm", "Right Arm"):
+        out[side & (np.abs(z) < 0.12)] = white
+        out[y < -0.55] = dark
+    if part in ("Left Leg", "Right Leg"):
+        out[side & (np.abs(z) < 0.12)] = white
+        out[y < -0.35] = silver
+        out[(y < -0.35) & (y > -0.42)] = dark
+        out[ny < -0.7] = silver * 0.5
+    return out
+
+
+def _web(a, b, step=0.33, w=0.025):
+    return (np.abs(np.mod(a + 5, step) - step / 2) > step / 2 - w) | (np.abs(np.mod(b + 5, step) - step / 2) > step / 2 - w)
+
+
+def spider_paint(part, x, y, z, nx, ny, nz, out):
+    """Wall-crawler style: red with black web lines, blue sides and legs, red boots (no logo)."""
+    red, blue, black = hexc("#C9161E"), hexc("#1C3E9C"), hexc("#111111")
+    front, back = nz < -0.7, nz > 0.7
+    side = np.abs(nx) > 0.7
+    if part == "Torso":
+        out[:] = red
+        out[side | (np.abs(x) > 0.72)] = blue
+        r, ang = np.hypot(x, y - 0.3), np.arctan2(y - 0.3, x)
+        web = (np.abs(np.mod(ang * 12 / np.pi + 0.5, 1.0) - 0.5) < 0.045 * (1 + 1 / (r + 0.2))) | \
+              (np.abs(np.mod(r, 0.3) - 0.15) > 0.13)
+        out[(front | back) & (np.abs(x) <= 0.72) & web] = black
+        out[(front | back) & (np.abs(np.abs(x) - 0.72) < 0.03)] = black
+    elif part in ("Left Arm", "Right Arm"):
+        out[:] = red
+        out[(np.abs(nx) > 0.7) | (y > 0.2) & (y < 0.75) & (np.abs(z) < 0.5) & (np.abs(nx) > 0.3)] = blue
+        coord = np.where(np.abs(nx) > 0.7, z, x)
+        out[_web(coord, y) & ~(np.abs(nx) > 0.7)] = black
+        out[y > 0.75] = red
+    else:
+        out[:] = blue
+        out[y < -0.3] = red
+        coord = np.where(np.abs(nx) > 0.7, z, x)
+        out[(y < -0.3) & _web(coord, y)] = black
+        out[(np.abs(y + 0.3) < 0.03)] = black
+    return out
+
+
+def banner_paint(part, x, y, z, nx, ny, nz, out):
+    """Normal-form scientist kid: light shirt with rolled sleeves, torn purple trousers."""
+    shirt, shirt_d, purple, purple_d, shoe = hexc("#E9EDE4"), hexc("#B9C0B4"), hexc("#6A2C91"), hexc("#3F1A57"), hexc("#3A2A20")
+    if part == "Torso":
+        out[:] = shirt
+        out[(np.abs(x) < 0.05)] = shirt_d
+        out[y < -0.8] = purple
+    elif part in ("Left Arm", "Right Arm"):
+        out[:] = shirt
+        out[(y < 0.15) & (y > 0.0)] = shirt_d
+        out[y < 0.0] = hexc("#E0B48C")                    # skin below the rolled sleeves (ben's skin)
+    else:
+        out[:] = purple
+        out[np.abs(nx) > 0.7] = purple_d
+        out[y < -0.75] = shoe
+    return out
+
+
+def giant_paint(part, x, y, z, nx, ny, nz, out):
+    """Big green rage form: no shirt, green muscles, torn purple shorts, bare green feet."""
+    g, gd, purple, purple_d = hexc("#4B974B"), hexc("#2F6B30"), hexc("#6A2C91"), hexc("#3F1A57")
+    front = nz < -0.7
+    out[:] = g
+    if part == "Torso":
+        out[front & (np.abs(x) < 0.04) & (y < 0.45)] = gd                                       # abs line
+        out[front & (np.abs(np.abs(x) - 0.45) < 0.04) & (y > 0.25) & (y < 0.7)] = gd           # chest
+        for yy in (-0.05, -0.35):
+            out[front & (np.abs(y - yy) < 0.03) & (np.abs(x) < 0.4)] = gd                       # six-pack
+        out[y < -0.78] = purple
+    elif part in ("Left Arm", "Right Arm"):
+        out[np.abs(y - 0.2) < 0.03] = gd
+    else:
+        jag = -0.1 + 0.1 * np.sign(np.sin((x + z) * 18))
+        out[y > jag] = purple
+        out[(y > jag) & (np.abs(nx) > 0.7)] = purple_d
+    return out
+
+
 COSTUMES = {
-    "jax_hero": suit("#C8202A", "#7E1018", "#FFD23A", bolt, "#FFD23A", boots="#FFD23A", gloves="#FFFFFF", belt="#FFD23A"),
-    "mia_hero": suit("#1E3FA8", "#122664", "#E8EEF8", star, "#FFFFFF", boots="#D8202A", gloves="#D8202A", belt="#E8C23A"),
-    "ben_hero": suit("#5B2A86", "#331650", "#5BD15B", lambda x, y: (np.abs(x) + np.abs(y) < 0.75) & ~(np.abs(x) + np.abs(y) < 0.35), "#5BD15B", boots="#222222", belt="#5BD15B"),
-    "ben_tiny": None,   # same as ben (filled below)
-    "ben_giant": None,
+    "jax_hero": quicksilver_paint,
+    "mia_hero": spider_paint,
+    "ben_hero": banner_paint,
+    "ben_tiny": banner_paint,
+    "ben_giant": giant_paint,
     "gloom": doom_paint,
 }
-COSTUMES["ben_tiny"] = COSTUMES["ben_hero"]
-COSTUMES["ben_giant"] = suit("#5B2A86", "#331650", "#5BD15B", lambda x, y: (np.abs(x) + np.abs(y) < 0.75) & ~(np.abs(x) + np.abs(y) < 0.35), "#5BD15B", boots="#4B974B", belt="#5BD15B", skin_arms="#4B974B")
 
 
 def paint_avatar(name):
