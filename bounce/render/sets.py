@@ -1425,8 +1425,8 @@ def build_effects(data):
                     ob.scale = (sz * sc, sz * sc, sz * sc)
                     ob.keyframe_insert("scale", frame=fs + j)
         elif kind == "orb":
-            col = e.get("color", "#3dff6a")
-            m_o = bpy.data.materials.get("orb_" + col) or emit_mat("orb_" + col, col, 14.0)
+            col = e.get("color", "#19ff3c")
+            m_o = bpy.data.materials.get("orb_" + col) or emit_mat("orb_" + col, col, 4.0)
             m_o.name = "orb_" + col
             bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
             ob = bpy.context.object

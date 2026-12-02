@@ -767,7 +767,7 @@ def build_beat(plan, i):
             ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
             if d.get("target"): tg = actors[d["target"]]; tx, ty = tg.value("root.x", t + 0.25), tg.value("root.y", t + 0.25)
             else: tx, ty = d.get("xy", (ax - math.sin(yw) * 4.0, ay + math.cos(yw) * 4.0))
-            col = d.get("color", "#3dff6a")
+            col = d.get("color", "#19ff3c")
             fx_, fy_, lx_, ly_ = -math.sin(yw), math.cos(yw), math.cos(yw), math.sin(yw)
             for sd in (-1, 1):
                 S.effect(t - 0.35, "orb", pos=(ax + fx_ * 2.0 + sd * lx_ * 1.5, ay + fy_ * 2.0 + sd * ly_ * 1.5, 3.4),
@@ -779,11 +779,11 @@ def build_beat(plan, i):
         elif verb == "power":   # {"dur": 1.5}: arms up, glowing green balls in both hands, sparks all around
             A.pose(a, t, "both_arms_up", face=d.get("face", "evil")); reactions.append((t, a))
             ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
-            col = d.get("color", "#3dff6a")
+            col = d.get("color", "#19ff3c")
             dur = d.get("dur", 1.5)
             lx_, ly_ = math.cos(yw), math.sin(yw)
             for sd in (-1, 1):
-                S.effect(t + 0.15, "orb", pos=(ax + sd * lx_ * 1.5, ay + sd * ly_ * 1.5, 5.7), dur=dur, size=0.55, color=col)
+                S.effect(t + 0.15, "orb", pos=(ax + sd * lx_ * 2.6, ay + sd * ly_ * 2.6, 4.7), dur=dur, size=0.5, color=col)
             for k in range(int(dur * 4)):
                 S.effect(t + 0.25 * k, "sparkle", pos=(ax, ay, 4.0), n=4, area=2.2, color=col)
             S.effect(t, "sfx", name="sparkle", gain=1.0)
