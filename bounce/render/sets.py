@@ -1329,6 +1329,23 @@ def _key_life(ob, f0, f1):
     ob.keyframe_insert("hide_render", frame=f1 + 1)
 
 
+def _constant_keys(ob):
+    """Step interpolation on every key of ob (so a looping puff jumps back down instead of sliding)."""
+    ad = ob.animation_data
+    act = ad.action if ad else None
+    if act is None:
+        return
+    curves = list(getattr(act, "fcurves", []) or [])
+    if not curves:                                   # Blender 5 layered actions
+        for layer in getattr(act, "layers", []):
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    curves += list(bag.fcurves)
+    for fc in curves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "CONSTANT"
+
+
 def _star_mesh(name, inner=0.16):
     """Flat 4-point star in XY (points at +-1), facing +Z."""
     v = [(0, 0, 0)]
@@ -1571,21 +1588,75 @@ def build_effects(data):
                     ob.keyframe_insert("hide_render", frame=max(0, f0 - 1))
                     ob.hide_render = False
                     ob.keyframe_insert("hide_render", frame=f0)
-            m_f = _fx_mat("fire", e.get("fire", "#19ff3c"), 6.0)
             end = int(round(e.get("until", 30.0) * fps)) + 1
-            for i in range(e.get("fires", 14)):                 # flickering green flames on the rubble
-                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1)
-                ob = bpy.context.object
-                ob.data.materials.append(m_f)
-                ob.visible_shadow = False
-                ob.location = (rng.uniform(x0 + 5, x1 - 5), rng.uniform(y0 + 3, y1 - 2), 1.5)
-                sz = rng.uniform(1.0, 2.4)
+            fcols = e.get("fire_colors", [e.get("fire", "#19ff3c")])
+            fsz = e.get("fire_size", (1.0, 2.4))
+            core = _fx_mat("firecore", e.get("fire_core", "#fff27a"), 7.0) if e.get("fire_core") else None
+            spots = [(rng.uniform(x0 + 5, x1 - 5), rng.uniform(y0 + 3, y1 - 2), fsz) for _ in range(e.get("fires", 14))]
+            nx0, ny0, nx1, ny1 = e.get("near", (0, 0, 0, 0))   # optional rubble + small fires around the actors
+            avoid = e.get("avoid", [])
+            def _free(x, y, r):
+                return all((x - a_[0]) ** 2 + (y - a_[1]) ** 2 > (r + a_[2]) ** 2 for a_ in avoid)
+            if e.get("near_rubble", 0):
+                Rn = Batch("rubble_near")
+                placed = 0
+                for i in range(400):
+                    if placed >= e["near_rubble"]:
+                        break
+                    x, y = rng.uniform(nx0, nx1), rng.uniform(ny0, ny1)
+                    s_ = rng.uniform(0.6, 2.2)
+                    if not _free(x, y, s_):
+                        continue
+                    h = rng.uniform(0.4, 1.6)
+                    Rn.box((x, y, h / 2), (s_, s_ * rng.uniform(0.6, 1.3), h), mats_[i % len(mats_)], yaw=rng.uniform(0, 90))
+                    placed += 1
+                for ob in Rn.build(shadows=True):
+                    _key_life(ob, f0, end)
+            for i in range(400):
+                if len(spots) >= e.get("fires", 14) + e.get("near_fires", 0):
+                    break
+                x, y = rng.uniform(nx0, nx1), rng.uniform(ny0, ny1)
+                if _free(x, y, 1.5):
+                    spots.append((x, y, e.get("near_fire_size", (0.6, 1.2))))
+            for i, (x, y, rr) in enumerate(spots):                 # flickering flames (orange/yellow/green mix)
+                m_f = _fx_mat("fire", fcols[i % len(fcols)], 6.0)
+                sz = rng.uniform(*rr)
                 ph = rng.uniform(0, 6)
-                _key_life(ob, f0, end)
-                for f in range(f0, end + 1, 2):
-                    fl = 1.0 + 0.3 * math.sin(f * 0.9 + ph) + 0.15 * math.sin(f * 2.3 + ph)
-                    ob.scale = (sz * 0.8, sz * 0.8, sz * 1.6 * fl)
-                    ob.keyframe_insert("scale", frame=f)
+                for layer, (m_, sc) in enumerate(((m_f, 1.0), (core, 0.55))):
+                    if m_ is None:
+                        continue
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1)
+                    ob = bpy.context.object
+                    ob.data.materials.append(m_)
+                    ob.visible_shadow = False
+                    ob.location = (x, y + (0.3 if layer else 0.0), sz * 0.9)
+                    _key_life(ob, f0, end)
+                    for f in range(f0, end + 1, 2):
+                        fl = 1.0 + 0.3 * math.sin(f * 0.9 + ph + layer) + 0.15 * math.sin(f * 2.3 + ph)
+                        ob.scale = (sz * 0.8 * sc, sz * 0.8 * sc, sz * 1.6 * fl * sc)
+                        ob.keyframe_insert("scale", frame=f)
+            if e.get("smoke", 0):                                 # dark smoke columns rising from the ruins
+                m_s = bpy.data.materials.get("smoke_dark") or mat("smoke_dark", e.get("smoke_color", "#575350"), 1.0, spec=0.05)
+                m_s["no_haze"] = True
+                life_ = e.get("smoke_life", 3.0) * fps
+                for c_ in range(e["smoke"]):
+                    sx, sy = rng.uniform(x0 + 8, x1 - 8), rng.uniform(y0 + 4, y1 - 4)
+                    for p_ in range(5):
+                        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
+                        ob = bpy.context.object
+                        ob.data.materials.append(m_s)
+                        ob.visible_shadow = False
+                        _key_life(ob, f0, end)
+                        off = life_ * p_ / 5 + rng.uniform(0, 8)
+                        drift = rng.uniform(-3, 3)
+                        for f in range(f0, end + 1):
+                            u = ((f - f0 + off) % life_) / life_
+                            ob.location = (sx + drift * u, sy, 5 + 24 * u)
+                            s_ = 1.4 + 4.2 * u
+                            ob.scale = (s_, s_, s_ * 0.85)
+                            ob.keyframe_insert("location", frame=f)
+                            ob.keyframe_insert("scale", frame=f)
+                        _constant_keys(ob)
         elif kind == "impact":
             nlines = e.get("n", 7)
             rad = e.get("radius", 1.6)
