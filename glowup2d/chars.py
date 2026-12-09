@@ -1,0 +1,684 @@
+"""The characters: Tito (the glow-up guy, every feature can be switched off) and Luna. Plus flies and stink.
+
+Each draw function takes (ctx, x, y, s, t, ...): x, y = where the feet touch the ground, s = size, t = seconds.
+"""
+import math
+import random
+
+from gfx import (INK, LW, back, circle, clamp, ellipse, fs, heart, ik, limb, line, mix, rrect, smooth, src,
+                 star, wob)
+
+# ---------------------------------------------------------------- Tito
+
+TITO_SKIN = "#f2b98c"
+TITO_SKIN_D = "#d99a6c"
+TITO_HAIR = "#4a2e1f"
+TITO_SHIRT = "#c9c7ab"
+TITO_SHORTS = "#4d6fb5"
+
+UGLY = dict(pimples=1.0, unibrow=1.0, bags=1.0, chin=1.0, belly=1.0, dirty=1.0, stubble=1.0, teeth=1.0,
+            drool=1.0, flies=5, stink=1.0, height=1.0)
+
+_rng = random.Random(7)
+PIMPLES = []
+while len(PIMPLES) < 26:
+    x, y = _rng.uniform(-135, 135), _rng.uniform(-140, 135)
+    if (x / 140) ** 2 + (y / 150) ** 2 > 0.85:
+        continue
+    if abs(y + 5) < 38 and 20 < abs(x) < 95:  # eyes
+        continue
+    if abs(x) < 70 and 70 < y < 125:  # mouth
+        continue
+    PIMPLES.append((x, y, _rng.uniform(8, 14)))
+STUBBLE = [(_rng.uniform(-120, 120), _rng.uniform(55, 150)) for _ in range(90)]
+STUBBLE = [(x, y) for x, y in STUBBLE if (x / 140) ** 2 + (y / 155) ** 2 < 0.92 and not (abs(x) < 62 and 72 < y < 120)]
+DIRT = [(-95, 70, 26, 16), (88, -95, 20, 14), (60, 120, 22, 12), (-40, -120, 18, 12)]
+STAINS = [(-50, -250, 30, 24, "#d98a3a"), (55, -205, 24, 30, "#c8743a"), (-10, -180, 18, 14, "#8a7a4f"),
+          (40, -300, 16, 12, "#d98a3a")]
+
+
+def tito(ctx, x, y, s, t, look=None, expr="meh", pose="idle", look_at=(0, 0), extra=None):
+    L = dict(UGLY)
+    if look:
+        L.update(look)
+    extra = extra or {}
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    breathe = wob(t, 0.55, 1.0)
+    jump = extra.get("jump", 0.0)
+    walk = pose in ("walk", "run")
+    bob = abs(math.sin(t * (9 if pose == "run" else 6))) * (-16 if walk else 0)
+    ctx.translate(0, -jump + bob)
+    squash = extra.get("squash", 0.0)  # +: flatter, -: taller
+    ctx.scale(1 + squash * 0.25, 1 - squash * 0.25)
+    hscale = L["height"]
+    belly = L["belly"]
+
+    # legs + shoes
+    ph = t * (9 if pose == "run" else 6)
+    for side in (-1, 1):
+        lift = max(0, math.sin(ph + (0 if side < 0 else math.pi))) * (40 if walk else 0)
+        fx = side * 42 + (math.sin(ph + (0 if side < 0 else math.pi)) * 22 if walk else 0)
+        legtop = -120 - 60 * (hscale - 1)
+        limb(ctx, [(side * 42, legtop), (fx, -30 - lift)], 46, TITO_SKIN)
+        ellipse(ctx, fx + side * 8, -14 - lift, 50, 22)
+        fs(ctx, "#5b3b2a")
+        ellipse(ctx, fx + side * 16, -22 - lift, 18, 7)
+        src(ctx, "#ffffff", 0.25)
+        ctx.fill()
+    ctx.translate(0, -60 * (hscale - 1))
+
+    # shorts
+    rrect(ctx, -118 - 14 * belly, -185, 236 + 28 * belly, 92, 22)
+    fs(ctx, TITO_SHORTS)
+    line(ctx, [(0, -182), (0, -120)], 4, INK)
+
+    # torso (shirt) with belly
+    bw = 118 + 34 * belly
+    pts = [(-100, -350), (-bw * 0.92, -290), (-bw, -220), (-bw * 0.9, -165), (0, -150 + 12 * belly),
+           (bw * 0.9, -165), (bw, -220), (bw * 0.92, -290), (100, -350), (0, -362)]
+    ctx.save()
+    ctx.translate(0, -250)
+    ctx.scale(1 + breathe * 0.012, 1 + breathe * 0.012)
+    ctx.translate(0, 250)
+    smooth(ctx, pts)
+    fs(ctx, TITO_SHIRT)
+    if belly > 0.3:
+        ctx.move_to(-bw * 0.55, -205)
+        ctx.curve_to(-bw * 0.2, -175, bw * 0.2, -175, bw * 0.55, -205)
+        src(ctx, INK, 0.35)
+        ctx.set_line_width(4)
+        ctx.stroke()
+    if L["dirty"] > 0:
+        for sx, sy, rx, ry, c in STAINS:
+            ellipse(ctx, sx, sy, rx * L["dirty"], ry * L["dirty"])
+            src(ctx, c, 0.85)
+            ctx.fill()
+    # collar
+    ctx.arc(0, -362, 52, 0.15 * math.pi, 0.85 * math.pi)
+    src(ctx, INK)
+    ctx.set_line_width(5)
+    ctx.stroke()
+    ctx.restore()
+
+    # arms
+    hands = _tito_hands(pose, t, extra)
+    for side in (-1, 1):
+        sh = (side * 108, -318)
+        hd = hands[side]
+        el = ik(sh, hd, 84, 80, bend=side if pose in ("fist", "wave", "jump", "shrug") else -side)
+        limb(ctx, [sh, el, hd], 40, TITO_SKIN)
+        ellipse(ctx, side * 104, -318, 40, 36)
+        fs(ctx, TITO_SHIRT)
+        circle(ctx, hd[0], hd[1], 27)
+        fs(ctx, TITO_SKIN)
+    if extra.get("soap"):
+        hx, hy = hands[1]
+        ctx.save()
+        ctx.translate(hx - 30, hy - 10)
+        ctx.rotate(0.3)
+        rrect(ctx, -45, -26, 90, 52, 18)
+        fs(ctx, "#ff9ac8")
+        ctx.restore()
+
+    # head
+    hx, hy = 0, -520 + breathe * 2
+    head(ctx, hx, hy, t, L, expr, look_at, extra)
+    if pose == "cry":
+        for side in (-1, 1):
+            circle(ctx, side * 58, hy + 40, 28)
+            fs(ctx, TITO_SKIN)
+    ctx.restore()
+
+
+def _tito_hands(pose, t, extra):
+    sw = wob(t, 0.5, 6)
+    h = {-1: (-165, -190 + sw), 1: (165, -190 - sw)}
+    if pose == "wave":
+        h[1] = (230 + wob(t, 2.2, 28), -590)
+    elif pose == "point":
+        h[1] = (60, -330)
+    elif pose == "fist":
+        h[1] = (175, -650 + wob(t, 2.0, 10))
+    elif pose == "shrug":
+        h = {-1: (-240, -360 - abs(wob(t, 1.2, 10))), 1: (240, -360 - abs(wob(t, 1.2, 10)))}
+    elif pose == "soap":
+        a = t * 10
+        h = {-1: (-70 + 30 * math.sin(a), -280 + 20 * math.cos(a)), 1: (60 + 30 * math.sin(a + 1), -560 + 30 * math.cos(a))}
+    elif pose in ("walk", "run"):
+        k = 9 if pose == "run" else 6
+        h = {-1: (-155 + 40 * math.sin(t * k), -210), 1: (155 - 40 * math.sin(t * k), -210)}
+    elif pose == "jump":
+        h = {-1: (-230, -620), 1: (230, -620)}
+    elif pose == "hips":
+        h = {-1: (-150, -235), 1: (150, -235)}
+    elif pose == "cry":
+        h = {-1: (-58, -485), 1: (58, -485)}
+    elif pose == "think":
+        h[1] = (70, -400)
+    return h
+
+
+def head(ctx, hx, hy, t, L, expr, look_at, extra):
+    ctx.save()
+    ctx.translate(hx, hy)
+    tilt = extra.get("tilt", 0.0)
+    ctx.rotate(tilt)
+    # double chin (behind head)
+    if L["chin"] > 0:
+        jig = 1 + 0.08 * math.sin(t * 9) * extra.get("jiggle", 0)
+        ellipse(ctx, 0, 135 + 18 * L["chin"], 112 * L["chin"], 46 * L["chin"] * jig)
+        fs(ctx, TITO_SKIN)
+    # ears
+    for side in (-1, 1):
+        ellipse(ctx, side * 148, 8, 26, 34)
+        fs(ctx, TITO_SKIN)
+        ellipse(ctx, side * 150, 8, 10, 16)
+        src(ctx, TITO_SKIN_D)
+        ctx.fill()
+    # face
+    ellipse(ctx, 0, 0, 150, 160)
+    fs(ctx, TITO_SKIN)
+    if L["chin"] > 0:
+        ctx.move_to(-70, 152)
+        ctx.curve_to(-30, 172, 30, 172, 70, 152)
+        src(ctx, INK)
+        ctx.set_line_width(5)
+        ctx.stroke()
+    # hair
+    hair_pts = [(-150, -10), (-158, -70), (-130, -135), (-80, -170), (-20, -182), (40, -178), (95, -160),
+                (140, -118), (156, -60), (150, -10), (128, -70), (90, -105), (40, -98), (-10, -118), (-60, -100),
+                (-112, -72)]
+    smooth(ctx, hair_pts)
+    fs(ctx, TITO_HAIR)
+    # cowlick
+    sway = wob(t, 0.9, 0.15)
+    ctx.save()
+    ctx.translate(-10, -178)
+    ctx.rotate(sway)
+    smooth(ctx, [(-14, 4), (-10, -40), (18, -62), (8, -30), (14, 4)])
+    fs(ctx, TITO_HAIR, 6)
+    ctx.restore()
+    if L["dirty"] > 0:
+        for dx, dy, rx, ry in DIRT:
+            ellipse(ctx, dx, dy, rx, ry)
+            src(ctx, "#8a6a4a", 0.45 * L["dirty"])
+            ctx.fill()
+    if L["stubble"] > 0:
+        src(ctx, "#4a3528", 0.8 * L["stubble"])
+        for sx, sy in STUBBLE:
+            circle(ctx, sx, sy, 3)
+            ctx.fill()
+    # pimples
+    n = int(round(len(PIMPLES) * L["pimples"]))
+    pop = extra.get("pimple_pop")  # seconds since pimples started popping in
+    for i, (px, py, r) in enumerate(PIMPLES[:n]):
+        k = 1.0 if pop is None else back((pop - i * 0.05) / 0.2, 3)
+        if k <= 0:
+            continue
+        r *= k
+        circle(ctx, px, py, r * 1.6)
+        src(ctx, "#f08a7a", 0.55)
+        ctx.fill()
+        circle(ctx, px, py, r)
+        fs(ctx, "#e5403a", 3)
+        circle(ctx, px - r * 0.2, py - r * 0.2, r * 0.38)
+        src(ctx, "#fff7e8")
+        ctx.fill()
+    eyes(ctx, t, L, expr, look_at)
+    # nose
+    ellipse(ctx, 0, 52, 26, 22)
+    fs(ctx, "#eaa47a", 5)
+    for side in (-1, 1):
+        ellipse(ctx, side * 10, 60, 5, 4)
+        src(ctx, INK)
+        ctx.fill()
+    mouth(ctx, t, L, expr)
+    if expr == "love" or extra.get("blush"):
+        for side in (-1, 1):
+            ellipse(ctx, side * 92, 60, 28, 16)
+            src(ctx, "#ff7a8a", 0.55)
+            ctx.fill()
+    ctx.restore()
+
+
+def eyes(ctx, t, L, expr, look_at):
+    blink = (t % 3.7) < 0.12
+    lx, ly = look_at
+    for side in (-1, 1):
+        ex, ey = side * 56, -8
+        if L["bags"] > 0:
+            for k in (0, 1):
+                ctx.arc(ex, ey + 20 + k * 13, 34 - k * 6, 0.15 * math.pi, 0.85 * math.pi)
+                src(ctx, "#7b4fa0", 0.75 * L["bags"])
+                ctx.set_line_width(7 - k * 2)
+                ctx.stroke()
+        if expr == "love":
+            heart(ctx, ex, ey + 4, 30 + 3 * math.sin(t * 10))
+            fs(ctx, "#ff3d6e", 5)
+            continue
+        if expr == "happy" or blink:
+            ctx.arc(ex, ey + 10, 26, 1.15 * math.pi, 1.85 * math.pi)
+            src(ctx, INK)
+            ctx.set_line_width(7)
+            ctx.stroke()
+            continue
+        rx, ry = (36, 36) if expr == "shock" else (34, 27)
+        ellipse(ctx, ex, ey, rx, ry)
+        fs(ctx, "#ffffff", 5)
+        if L["bags"] > 0.5 and expr != "shock":
+            for k in range(3):
+                a = (k - 1) * 0.5 + (math.pi if side < 0 else 0)
+                line(ctx, [(ex + 30 * math.cos(a) * side * -1, ey + 6 + 8 * math.sin(a)),
+                           (ex + 16 * math.cos(a) * side * -1, ey + 4)], 2.5, "#e0484a", 0.8)
+        pr = 9 if expr == "shock" else 13
+        circle(ctx, ex + lx * 10, ey + 4 + ly * 6, pr)
+        src(ctx, INK)
+        ctx.fill()
+        circle(ctx, ex + lx * 10 - 4, ey + ly * 6, 4)
+        src(ctx, "#ffffff")
+        ctx.fill()
+        # heavy tired lid
+        if expr in ("meh", "sad", "determined") and L["bags"] > 0.3:
+            ctx.save()
+            ellipse(ctx, ex, ey, rx + 2, ry + 2)
+            ctx.clip()
+            lid = ey - ry + ry * (0.95 if expr != "determined" else 0.7)
+            ctx.rectangle(ex - 50, ey - 60, 100, lid - (ey - 60))
+            src(ctx, TITO_SKIN)
+            ctx.fill()
+            ctx.restore()
+            line(ctx, [(ex - rx + 2, lid + 3), (ex + rx - 2, lid + 3)], 6)
+    brows(ctx, t, L, expr)
+
+
+def brows(ctx, t, L, expr):
+    tilt = {"determined": 18, "sad": -16, "shock": -10}.get(expr, 0)
+    lift = -30 if expr == "shock" else 0
+    by = -62 + lift
+    if L["unibrow"] > 0:
+        # one fat, wiggly, hairy brow (a worm)
+        pts = []
+        for i in range(13):
+            u = i / 12
+            x = -112 + 224 * u
+            y = by + wob(t, 1.6, 6, u * 1.5) + 10 * math.sin(u * math.pi) * 0.4 + (abs(x) / 112) * -tilt * 0.6
+            pts.append((x, y + (10 if abs(x) < 30 else 0) * (1 if tilt > 0 else 0)))
+        w = 26 * L["unibrow"] + 8
+        line(ctx, pts, w + 4, INK)
+        line(ctx, pts, w - 6, "#3a2418")
+        for i, (x, y) in enumerate(pts[::2]):
+            line(ctx, [(x, y - w / 2 + 2), (x + 6, y - w / 2 - 8)], 3, INK)
+    else:
+        for side in (-1, 1):
+            a = side * 56
+            line(ctx, [(a - 34, by + tilt * (0.6 if side > 0 else -0.6) * -side * side),
+                       (a + 34, by - tilt * (0.6 if side > 0 else -0.6) * -side * side)], 15, "#3a2418")
+
+
+def mouth(ctx, t, L, expr):
+    my = 108
+    if expr in ("happy", "love", "grin"):
+        ctx.move_to(-72, my - 12)
+        ctx.curve_to(-50, my + 50, 50, my + 50, 72, my - 12)
+        ctx.close_path()
+        fs(ctx, "#5a1a22", 6)
+        ctx.save()
+        ctx.move_to(-72, my - 12)
+        ctx.curve_to(-50, my + 50, 50, my + 50, 72, my - 12)
+        ctx.close_path()
+        ctx.clip()
+        teeth(ctx, -62, my - 14, 124, 22, L)
+        ctx.restore()
+        return
+    if expr == "shock":
+        ellipse(ctx, 0, my + 6, 30, 38 + 3 * math.sin(t * 12))
+        fs(ctx, "#5a1a22", 6)
+        return
+    if expr == "sad":
+        ctx.move_to(-50, my + 18)
+        ctx.curve_to(-25, my - 12, 25, my - 12, 50, my + 18)
+        src(ctx, INK)
+        ctx.set_line_width(7)
+        ctx.stroke()
+        return
+    if expr == "proud":
+        ctx.move_to(-55, my - 4)
+        ctx.curve_to(-25, my + 24, 30, my + 24, 58, my - 8)
+        src(ctx, INK)
+        ctx.set_line_width(7)
+        ctx.stroke()
+        return
+    # meh / determined: crooked open mouth with bad teeth
+    h = 34 if expr == "meh" else 26
+    ctx.save()
+    ctx.translate(0, my)
+    ctx.rotate(-0.06)
+    rrect(ctx, -58, -h / 2, 116, h, 10)
+    fs(ctx, "#5a1a22", 6)
+    rrect(ctx, -58, -h / 2, 116, h, 10)
+    ctx.clip()
+    teeth(ctx, -54, -h / 2, 108, h * 0.62, L)
+    ctx.restore()
+    if L["drool"] > 0 and expr == "meh":
+        d = (t * 0.6) % 1
+        ctx.move_to(40, my + 10)
+        ctx.curve_to(44, my + 30, 36, my + 40 + 40 * d, 44, my + 46 + 46 * d)
+        src(ctx, "#bfe3ff", 0.9)
+        ctx.set_line_width(7)
+        ctx.stroke()
+        circle(ctx, 44, my + 50 + 46 * d, 7)
+        src(ctx, "#bfe3ff", 0.9)
+        ctx.fill()
+
+
+def teeth(ctx, x, y, w, h, L):
+    n = 5
+    tw = w / n
+    bad = L["teeth"]
+    for i in range(n):
+        c = mix("#ffffff", "#e8d36a", bad * (0.6 + 0.4 * ((i * 37) % 3) / 2))
+        if bad > 0.5 and i == 3:
+            c = "#7a5a3a"
+        ctx.rectangle(x + i * tw, y, tw, h)
+        fs(ctx, c, 3)
+
+
+# ---------------------------------------------------------------- Luna
+
+LUNA_SKIN = "#fbd9c0"
+LUNA_SKIN_D = "#f0b99a"
+LUNA_HAIR = "#f6c64a"
+LUNA_HAIR_D = "#d99a26"
+LUNA_HAIR_L = "#fff0a8"
+LUNA_DRESS = "#e8325f"
+LUNA_DRESS_D = "#b81f48"
+
+
+def luna(ctx, x, y, s, t, expr="smile", pose="idle", look_at=(0, 0), extra=None):
+    """Luna: blonde, wavy hair, big blue eyes, red dress with sparkles."""
+    extra = extra or {}
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    run = pose == "run"
+    walk = pose == "walk"
+    ph = t * (11 if run else 6)
+    if run:
+        ctx.translate(0, -abs(math.sin(ph)) * 26)
+        ctx.rotate(extra.get("lean", 0.12))
+    elif walk:
+        ctx.translate(0, -abs(math.sin(ph)) * 10)
+    breathe = wob(t, 0.5, 1.0)
+    hy = -720 + breathe * 1.5
+    # long wavy hair (behind)
+    sway = wob(t, 0.45, 10) + (wob(t, 2.2, 18) if (run or walk) else 0)
+    back_pts = [(-118, hy - 80), (-160, hy + 10), (-176 + sway * 0.4, hy + 120), (-196 + sway, hy + 230),
+                (-178 + sway, hy + 330), (-200 + sway, hy + 400), (-140 + sway, hy + 430), (-110 + sway, hy + 380),
+                (-70, hy + 260), (70, hy + 260), (110 + sway, hy + 380), (140 + sway, hy + 430),
+                (200 + sway, hy + 400), (178 + sway, hy + 330), (196 + sway, hy + 230), (176 + sway * 0.4, hy + 120),
+                (160, hy + 10), (118, hy - 80), (0, hy - 140)]
+    smooth(ctx, back_pts)
+    fs(ctx, LUNA_HAIR)
+    for side in (-1, 1):  # wave lines
+        for k in range(3):
+            ox = side * (130 + k * 18) + sway * 0.6
+            ctx.move_to(ox, hy + 60 + k * 30)
+            ctx.curve_to(ox + side * 30, hy + 150 + k * 30, ox - side * 25, hy + 230 + k * 30, ox + side * 10,
+                         hy + 330 + k * 20)
+            src(ctx, LUNA_HAIR_D, 0.8)
+            ctx.set_line_width(5)
+            ctx.stroke()
+    # legs
+    for side in (-1, 1):
+        sw = math.sin(ph + (0 if side < 0 else math.pi))
+        fx = side * 28 + (sw * 70 if run else sw * 25 if walk else 0)
+        fy = -max(0, sw) * (60 if run else 18 if walk else 0)
+        limb(ctx, [(side * 30, -300), (fx, -30 + fy)], 28, LUNA_SKIN)
+        # heels
+        smooth(ctx, [(fx - 16, -20 + fy), (fx + side * 30, -26 + fy), (fx + side * 34, -8 + fy), (fx - 14, -6 + fy)])
+        fs(ctx, LUNA_DRESS_D, 5)
+    # dress
+    flare = 158 + (wob(t, 1.5, 10) if (run or walk) else wob(t, 0.4, 3))
+    smooth(ctx, [(-60, -575), (-66, -480), (-flare, -250), (-flare * 0.5, -236), (0, -244), (flare * 0.5, -236),
+                 (flare, -250), (66, -480), (60, -575), (0, -548)])
+    fs(ctx, LUNA_DRESS)
+    for k, (sx, sy) in enumerate([(-80, -330), (40, -300), (100, -380), (-30, -400), (-110, -280), (10, -360)]):
+        star(ctx, sx, sy, 9 + 5 * (0.5 + 0.5 * math.sin(t * 5 + k * 1.3)))
+        src(ctx, "#ffffff", 0.9)
+        ctx.fill()
+    ctx.move_to(-66, -480)
+    ctx.curve_to(-20, -462, 20, -462, 66, -480)
+    src(ctx, LUNA_DRESS_D)
+    ctx.set_line_width(8)
+    ctx.stroke()
+    # arms
+    hands = _luna_hands(pose, t, extra)
+    for side in (-1, 1):
+        sh = (side * 66, -560)
+        hd = hands[side]
+        bend = side if pose in ("nose", "wave", "hair", "chin") and side > 0 else -side
+        el = ik(sh, hd, 118, 108, bend=bend)
+        limb(ctx, [sh, el, hd], 22, LUNA_SKIN)
+        circle(ctx, hd[0], hd[1], 17)
+        fs(ctx, LUNA_SKIN, 5)
+    # neck + necklace
+    rrect(ctx, -18, hy + 90, 36, 70, 10)
+    fs(ctx, LUNA_SKIN, 5)
+    ctx.arc(0, hy + 120, 34, 0.2 * math.pi, 0.8 * math.pi)
+    src(ctx, "#ffd23f")
+    ctx.set_line_width(4)
+    ctx.stroke()
+    circle(ctx, 0, hy + 154, 7)
+    fs(ctx, "#8fe3ff", 3)
+    # head
+    ctx.save()
+    ctx.translate(0, hy)
+    ctx.rotate(extra.get("tilt", 0.0))
+    for side in (-1, 1):
+        ellipse(ctx, side * 92, 14, 16, 24)
+        fs(ctx, LUNA_SKIN, 5)
+        circle(ctx, side * 94, 48, 9)
+        fs(ctx, "#ffd23f", 3)
+    green = 0.35 if expr == "disgust" else 0.0
+    smooth(ctx, [(-98, -20), (-94, 50), (-62, 104), (0, 128), (62, 104), (94, 50), (98, -20), (76, -96),
+                 (0, -120), (-76, -96)])
+    fs(ctx, mix(LUNA_SKIN, "#a8d88a", green))
+    luna_face(ctx, t, expr, look_at, extra)
+    # bangs: big side-swept wave
+    smooth(ctx, [(-104, 30), (-118, -50), (-84, -120), (-10, -142), (70, -128), (112, -80), (110, 0), (96, -54),
+                 (60, -86), (10, -80), (-40, -58), (-78, -20)])
+    fs(ctx, LUNA_HAIR)
+    smooth(ctx, [(-60, -112), (0, -132), (50, -122), (-4, -112)])
+    src(ctx, LUNA_HAIR_L)
+    ctx.fill()
+    ctx.move_to(-20, -128)
+    ctx.curve_to(10, -100, 40, -90, 90, -70)
+    src(ctx, LUNA_HAIR_D)
+    ctx.set_line_width(5)
+    ctx.stroke()
+    # little red flower clip
+    for k in range(5):
+        a = k * 2 * math.pi / 5 + t * 0.3
+        circle(ctx, 84 + 11 * math.cos(a), -82 + 11 * math.sin(a), 9)
+        fs(ctx, LUNA_DRESS, 3)
+    circle(ctx, 84, -82, 6)
+    fs(ctx, "#ffd23f", 3)
+    ctx.restore()
+    ctx.restore()
+
+
+def _luna_hands(pose, t, extra):
+    h = {-1: (-96, -340 + wob(t, 0.5, 4)), 1: (96, -340 - wob(t, 0.5, 4))}
+    if pose == "nose":
+        h[1] = (8, -682)
+        h[-1] = (-108, -340)
+    elif pose in ("run", "walk"):
+        k = 11 if pose == "run" else 6
+        a = 80 if pose == "run" else 35
+        h = {-1: (-90 + a * math.sin(t * k), -345), 1: (90 - a * math.sin(t * k), -345)}
+    elif pose == "wave":
+        h[1] = (190 + wob(t, 2.2, 22), -780)
+    elif pose == "hair":
+        h[1] = (130, -790 + wob(t, 1.2, 15))
+    elif pose == "hips":
+        h = {-1: (-112, -470), 1: (112, -470)}
+    elif pose == "chin":
+        h[1] = (34, -620)
+    return h
+
+
+def luna_face(ctx, t, expr, look_at, extra):
+    blink = (t % 4.3) < 0.12
+    lx, ly = look_at
+    for side in (-1, 1):
+        ex, ey = side * 40, 8
+        if expr == "disgust" or blink:
+            ctx.move_to(ex - 26, ey - (6 if expr == "disgust" and side < 0 else 0))
+            ctx.curve_to(ex - 10, ey + 10, ex + 10, ey + 10, ex + 26, ey + (6 if expr == "disgust" and side < 0 else 0))
+            src(ctx, INK)
+            ctx.set_line_width(6)
+            ctx.stroke()
+        else:
+            # pink eyeshadow
+            ellipse(ctx, ex, ey - 12, 32, 26)
+            src(ctx, "#ff9ec0", 0.45)
+            ctx.fill()
+            ry = 37 if expr == "shock" else 31
+            ellipse(ctx, ex, ey, 28, ry)
+            fs(ctx, "#ffffff", 5)
+            ix, iy = ex + lx * 6, ey + 5 + ly * 5
+            circle(ctx, ix, iy, 21)
+            src(ctx, "#2b7fd6")
+            ctx.fill()
+            circle(ctx, ix, iy + 5, 14)
+            src(ctx, "#5fb6ff")
+            ctx.fill()
+            circle(ctx, ix, iy, 9)
+            src(ctx, INK)
+            ctx.fill()
+            circle(ctx, ix - 8, iy - 8, 7)
+            src(ctx, "#ffffff")
+            ctx.fill()
+            circle(ctx, ix + 7, iy + 8, 3.5)
+            src(ctx, "#ffffff")
+            ctx.fill()
+            # thick upper lid line with a wing
+            ctx.move_to(ex - side * 30, ey - 4)
+            ctx.curve_to(ex - side * 18, ey - 40, ex + side * 18, ey - 40, ex + side * 34, ey - 14)
+            ctx.line_to(ex + side * 44, ey - 26)
+            src(ctx, INK)
+            ctx.set_line_width(7)
+            ctx.stroke()
+        for k in range(3):  # long lashes
+            a = -math.pi / 2 + side * (0.55 + k * 0.3)
+            bx, by_ = ex + 22 * math.cos(a) * 1.1, ey - 28 + 6 * k
+            line(ctx, [(bx, by_), (bx + side * 14, by_ - 14)], 4)
+        by = -46 - (12 if expr == "shock" else 0)
+        tilt = 8 if expr == "disgust" else 0
+        ctx.move_to(ex - 22, by + 4 + (tilt if side > 0 else -tilt))
+        ctx.curve_to(ex - 8, by - 6, ex + 8, by - 6, ex + 22, by + (-tilt if side > 0 else tilt))
+        src(ctx, "#b8862a")
+        ctx.set_line_width(6)
+        ctx.stroke()
+    # blush + nose
+    for side in (-1, 1):
+        ellipse(ctx, side * 60, 54, 22, 12)
+        src(ctx, "#ff8aa0", 0.55 if expr != "love" else 0.9)
+        ctx.fill()
+    ctx.move_to(-6, 56)
+    ctx.curve_to(-2, 62, 4, 62, 8, 56)
+    src(ctx, LUNA_SKIN_D)
+    ctx.set_line_width(4)
+    ctx.stroke()
+    if expr == "disgust":
+        ctx.move_to(-28, 86)
+        ctx.curve_to(-14, 76, -4, 96, 8, 84)
+        ctx.curve_to(18, 76, 24, 92, 30, 86)
+        src(ctx, INK)
+        ctx.set_line_width(6)
+        ctx.stroke()
+    elif expr == "shock":
+        ellipse(ctx, 0, 88, 15, 19)
+        fs(ctx, "#c2304a", 5)
+    else:
+        # full glossy lips
+        ctx.move_to(-30, 82)
+        ctx.curve_to(-18, 70, -6, 72, 0, 77)
+        ctx.curve_to(6, 72, 18, 70, 30, 82)
+        ctx.curve_to(14, 104, -14, 104, -30, 82)
+        ctx.close_path()
+        fs(ctx, "#e8325f", 4)
+        ellipse(ctx, 8, 91, 8, 3.5)
+        src(ctx, "#ffffff", 0.75)
+        ctx.fill()
+
+
+# ---------------------------------------------------------------- flies + stink + bubbles
+
+def fly(ctx, x, y, s, t, crying=False, flip=1):
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s * flip, s)
+    flap = abs(math.sin(t * 70))
+    for side in (-1, 1):
+        ctx.save()
+        ctx.translate(side * 6, -10)
+        ctx.rotate(side * 0.5)
+        ellipse(ctx, side * 12, -10, 13, 20 * (0.4 + 0.6 * flap))
+        fs(ctx, "#cdeaff", 3, alpha=0.75)
+        ctx.restore()
+    ellipse(ctx, 0, 0, 18, 14)
+    fs(ctx, "#2a2730", 4)
+    for side in (-1, 1):
+        circle(ctx, 12 + side * 2, -6 + side * 5, 7)
+        fs(ctx, "#e5303a", 3)
+    if crying:
+        d = (t * 2.0) % 1
+        circle(ctx, 14, 8 + 20 * d, 5)
+        src(ctx, "#6cc6ff", 1 - d)
+        ctx.fill()
+    ctx.restore()
+
+
+def fly_swarm(ctx, cx, cy, n, t, r=220, s=1.6, crying=False, seed=0):
+    for i in range(n):
+        a = t * (2.4 + 0.3 * i) + i * 2.1 + seed
+        x = cx + math.cos(a) * r * (0.7 + 0.3 * math.sin(i * 3.3))
+        y = cy + math.sin(a * 1.3 + i) * r * 0.55
+        fly(ctx, x, y, s, t + i * 0.37, crying, flip=1 if math.cos(a + 0.5) < 0 else -1)
+
+
+def stink(ctx, cx, cy, t, n=4, spread=180, a=0.8, color="#8fd14f"):
+    for i in range(n):
+        u = (t * 0.5 + i / n) % 1
+        x = cx + (i - (n - 1) / 2) * spread / max(1, n - 1)
+        y = cy - u * 220
+        pts = [(x + 18 * math.sin(k * 0.9 + t * 4 + i), y - k * 16) for k in range(8)]
+        line(ctx, pts, 11, color, a * math.sin(u * math.pi))
+
+
+def stink_cloud(ctx, cx, cy, r, t, a=0.7):
+    for i in range(7):
+        ang = i / 7 * 2 * math.pi + t * 0.5
+        circle(ctx, cx + math.cos(ang) * r * 0.55, cy + math.sin(ang) * r * 0.35, r * 0.45)
+        src(ctx, "#9be05a", a * 0.6)
+        ctx.fill()
+
+
+def bubbles(ctx, t, area, n=24, seed=1):
+    x0, y0, x1, y1 = area
+    rnd = random.Random(seed)
+    for i in range(n):
+        bx = rnd.uniform(x0, x1)
+        sp = rnd.uniform(60, 160)
+        r = rnd.uniform(18, 55)
+        ph = rnd.uniform(0, 1)
+        y = y1 - ((t * sp / (y1 - y0) + ph) % 1) * (y1 - y0)
+        x = bx + 20 * math.sin(t * 2 + i)
+        circle(ctx, x, y, r)
+        fs(ctx, "#ffffff", 4, stroke="#7fc8f0", alpha=0.55)
+        circle(ctx, x - r * 0.35, y - r * 0.35, r * 0.2)
+        src(ctx, "#ffffff")
+        ctx.fill()
