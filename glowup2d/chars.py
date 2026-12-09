@@ -389,15 +389,15 @@ def teeth(ctx, x, y, w, h, L):
 
 LUNA_SKIN = "#fbd9c0"
 LUNA_SKIN_D = "#f0b99a"
-LUNA_HAIR = "#f6c64a"
-LUNA_HAIR_D = "#d99a26"
-LUNA_HAIR_L = "#fff0a8"
+LUNA_HAIR = "#7a4424"
+LUNA_HAIR_D = "#552d16"
+LUNA_HAIR_L = "#a8673a"
 LUNA_DRESS = "#e8325f"
 LUNA_DRESS_D = "#b81f48"
 
 
 def luna(ctx, x, y, s, t, expr="smile", pose="idle", look_at=(0, 0), extra=None):
-    """Luna: blonde, wavy hair, big blue eyes, red dress with sparkles."""
+    """Luna: chestnut wavy hair, natural look (soft eyes, freckles, no heavy make-up), red dress."""
     extra = extra or {}
     ctx.save()
     ctx.translate(x, y)
@@ -482,8 +482,8 @@ def luna(ctx, x, y, s, t, expr="smile", pose="idle", look_at=(0, 0), extra=None)
         circle(ctx, side * 94, 48, 9)
         fs(ctx, "#ffd23f", 3)
     green = 0.35 if expr == "disgust" else 0.0
-    smooth(ctx, [(-98, -20), (-94, 50), (-62, 104), (0, 128), (62, 104), (94, 50), (98, -20), (76, -96),
-                 (0, -120), (-76, -96)])
+    smooth(ctx, [(-98, -20), (-95, 48), (-70, 100), (-28, 124), (28, 124), (70, 100), (95, 48), (98, -20),
+                 (76, -96), (0, -120), (-76, -96)])
     fs(ctx, mix(LUNA_SKIN, "#a8d88a", green))
     luna_face(ctx, t, expr, look_at, extra)
     # bangs: big side-swept wave
@@ -493,16 +493,11 @@ def luna(ctx, x, y, s, t, expr="smile", pose="idle", look_at=(0, 0), extra=None)
     smooth(ctx, [(-60, -112), (0, -132), (50, -122), (-4, -112)])
     src(ctx, LUNA_HAIR_L)
     ctx.fill()
-    ctx.move_to(-20, -128)
-    ctx.curve_to(10, -100, 40, -90, 90, -70)
-    src(ctx, LUNA_HAIR_D)
-    ctx.set_line_width(5)
-    ctx.stroke()
     # little red flower clip
     for k in range(5):
         a = k * 2 * math.pi / 5 + t * 0.3
         circle(ctx, 84 + 11 * math.cos(a), -82 + 11 * math.sin(a), 9)
-        fs(ctx, LUNA_DRESS, 3)
+        fs(ctx, "#fff6ea", 3)
     circle(ctx, 84, -82, 6)
     fs(ctx, "#ffd23f", 3)
     ctx.restore()
@@ -529,90 +524,111 @@ def _luna_hands(pose, t, extra):
     return h
 
 
+FRECKLES = [(-58, 40), (-48, 50), (-66, 52), (-40, 42), (58, 40), (48, 50), (66, 52), (40, 42), (-8, 38), (8, 40)]
+
+
+def almond(ctx, ex, ey, w, up, down, side):
+    """Soft almond eye shape (outer corner a little higher)."""
+    ctx.move_to(ex - side * w, ey + 4)
+    ctx.curve_to(ex - side * w * 0.5, ey - up, ex + side * w * 0.5, ey - up, ex + side * w, ey - 4)
+    ctx.curve_to(ex + side * w * 0.5, ey + down, ex - side * w * 0.5, ey + down, ex - side * w, ey + 4)
+    ctx.close_path()
+
+
 def luna_face(ctx, t, expr, look_at, extra):
     blink = (t % 4.3) < 0.12
     lx, ly = look_at
     for side in (-1, 1):
-        ex, ey = side * 40, 8
+        ex, ey = side * 40, 10
         if expr == "disgust" or blink:
-            ctx.move_to(ex - 26, ey - (6 if expr == "disgust" and side < 0 else 0))
-            ctx.curve_to(ex - 10, ey + 10, ex + 10, ey + 10, ex + 26, ey + (6 if expr == "disgust" and side < 0 else 0))
+            ctx.move_to(ex - 24, ey - (6 if expr == "disgust" and side < 0 else 0))
+            ctx.curve_to(ex - 10, ey + 9, ex + 10, ey + 9, ex + 24, ey + (6 if expr == "disgust" and side < 0 else 0))
             src(ctx, INK)
-            ctx.set_line_width(6)
+            ctx.set_line_width(5)
             ctx.stroke()
         else:
-            # pink eyeshadow
-            ellipse(ctx, ex, ey - 12, 32, 26)
-            src(ctx, "#ff9ec0", 0.45)
-            ctx.fill()
-            ry = 37 if expr == "shock" else 31
-            ellipse(ctx, ex, ey, 28, ry)
-            fs(ctx, "#ffffff", 5)
-            ix, iy = ex + lx * 6, ey + 5 + ly * 5
-            circle(ctx, ix, iy, 21)
-            src(ctx, "#2b7fd6")
-            ctx.fill()
-            circle(ctx, ix, iy + 5, 14)
-            src(ctx, "#5fb6ff")
-            ctx.fill()
-            circle(ctx, ix, iy, 9)
-            src(ctx, INK)
-            ctx.fill()
-            circle(ctx, ix - 8, iy - 8, 7)
+            up, down = (34, 26) if expr == "shock" else (27, 19)
+            almond(ctx, ex, ey, 27, up, down, side)
             src(ctx, "#ffffff")
             ctx.fill()
-            circle(ctx, ix + 7, iy + 8, 3.5)
+            ctx.save()
+            almond(ctx, ex, ey, 27, up, down, side)
+            ctx.clip()
+            ix, iy = ex + lx * 6, ey + 2 + ly * 4
+            circle(ctx, ix, iy, 17)
+            src(ctx, "#6a4426")
+            ctx.fill()
+            circle(ctx, ix, iy + 4, 11)
+            src(ctx, "#9c6a38")
+            ctx.fill()
+            circle(ctx, ix, iy, 7.5)
+            src(ctx, "#1f140c")
+            ctx.fill()
+            circle(ctx, ix - 6, iy - 6, 5.5)
             src(ctx, "#ffffff")
             ctx.fill()
-            # thick upper lid line with a wing
-            ctx.move_to(ex - side * 30, ey - 4)
-            ctx.curve_to(ex - side * 18, ey - 40, ex + side * 18, ey - 40, ex + side * 34, ey - 14)
-            ctx.line_to(ex + side * 44, ey - 26)
+            circle(ctx, ix + 5, iy + 6, 2.5)
+            src(ctx, "#ffffff")
+            ctx.fill()
+            ctx.restore()
+            # soft lid line, tiny natural flick
+            ctx.move_to(ex - side * 28, ey + 4)
+            ctx.curve_to(ex - side * 14, ey - up, ex + side * 14, ey - up, ex + side * 29, ey - 5)
             src(ctx, INK)
-            ctx.set_line_width(7)
+            ctx.set_line_width(5.5)
             ctx.stroke()
-        for k in range(3):  # long lashes
-            a = -math.pi / 2 + side * (0.55 + k * 0.3)
-            bx, by_ = ex + 22 * math.cos(a) * 1.1, ey - 28 + 6 * k
-            line(ctx, [(bx, by_), (bx + side * 14, by_ - 14)], 4)
-        by = -46 - (12 if expr == "shock" else 0)
+            line(ctx, [(ex + side * 27, ey - 6), (ex + side * 35, ey - 11)], 3.5)
+            ctx.move_to(ex - side * 22, ey + 10)
+            ctx.curve_to(ex - side * 8, ey + down - 2, ex + side * 10, ey + down - 2, ex + side * 22, ey + 6)
+            src(ctx, INK, 0.35)
+            ctx.set_line_width(2.5)
+            ctx.stroke()
+        # natural brows
+        by = -36 - (10 if expr == "shock" else 0)
         tilt = 8 if expr == "disgust" else 0
-        ctx.move_to(ex - 22, by + 4 + (tilt if side > 0 else -tilt))
-        ctx.curve_to(ex - 8, by - 6, ex + 8, by - 6, ex + 22, by + (-tilt if side > 0 else tilt))
-        src(ctx, "#b8862a")
-        ctx.set_line_width(6)
+        ctx.move_to(ex - side * 24, by + 6 + (tilt if side > 0 else -tilt) * side * side)
+        ctx.curve_to(ex - side * 8, by - 4, ex + side * 8, by - 6, ex + side * 26, by + 2 - tilt)
+        src(ctx, "#5a3420")
+        ctx.set_line_width(7)
         ctx.stroke()
-    # blush + nose
+    # soft peach blush + freckles
     for side in (-1, 1):
-        ellipse(ctx, side * 60, 54, 22, 12)
-        src(ctx, "#ff8aa0", 0.55 if expr != "love" else 0.9)
+        ellipse(ctx, side * 58, 54, 22, 12)
+        src(ctx, "#ff9b8a", 0.35 if expr != "love" else 0.75)
         ctx.fill()
-    ctx.move_to(-6, 56)
-    ctx.curve_to(-2, 62, 4, 62, 8, 56)
+    src(ctx, "#c98a62", 0.55)
+    for fx, fy in FRECKLES:
+        circle(ctx, fx, fy, 2.4)
+        ctx.fill()
+    # small natural nose
+    ctx.move_to(4, 30)
+    ctx.curve_to(8, 46, 10, 54, 2, 58)
     src(ctx, LUNA_SKIN_D)
     ctx.set_line_width(4)
     ctx.stroke()
     if expr == "disgust":
-        ctx.move_to(-28, 86)
-        ctx.curve_to(-14, 76, -4, 96, 8, 84)
-        ctx.curve_to(18, 76, 24, 92, 30, 86)
+        ctx.move_to(-24, 86)
+        ctx.curve_to(-12, 78, -4, 94, 6, 84)
+        ctx.curve_to(14, 78, 20, 90, 26, 84)
         src(ctx, INK)
-        ctx.set_line_width(6)
+        ctx.set_line_width(5)
         ctx.stroke()
     elif expr == "shock":
-        ellipse(ctx, 0, 88, 15, 19)
-        fs(ctx, "#c2304a", 5)
+        ellipse(ctx, 0, 88, 13, 16)
+        fs(ctx, "#a8434e", 4)
     else:
-        # full glossy lips
-        ctx.move_to(-30, 82)
-        ctx.curve_to(-18, 70, -6, 72, 0, 77)
-        ctx.curve_to(6, 72, 18, 70, 30, 82)
-        ctx.curve_to(14, 104, -14, 104, -30, 82)
+        # natural soft smile: thin rosy lips
+        ctx.move_to(-24, 80)
+        ctx.curve_to(-10, 92, 10, 92, 24, 80)
+        ctx.curve_to(12, 100, -12, 100, -24, 80)
         ctx.close_path()
-        fs(ctx, "#e8325f", 4)
-        ellipse(ctx, 8, 91, 8, 3.5)
-        src(ctx, "#ffffff", 0.75)
+        src(ctx, "#d9827e")
         ctx.fill()
+        ctx.move_to(-26, 79)
+        ctx.curve_to(-10, 92, 10, 92, 26, 79)
+        src(ctx, "#7a3a32")
+        ctx.set_line_width(4)
+        ctx.stroke()
 
 
 # ---------------------------------------------------------------- flies + stink + bubbles
