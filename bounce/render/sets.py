@@ -1579,7 +1579,7 @@ def build_effects(data):
                 h = rng.uniform(0.6, 3.2) * (1.0 + 1.4 * max(0.0, 1 - abs(x) / (x1 - x0) * 2))
                 Rb.box((x, y, h / 2 * rng.uniform(0.3, 1.0)), (rng.uniform(1.5, 6.0), rng.uniform(1.5, 5.0), h),
                        mats_[i % len(mats_)], yaw=rng.uniform(0, 90))
-            for k_ in range(9):                                   # broken wall stumps
+            for k_ in range(e.get("stumps", 9)):                  # broken wall stumps
                 x = x0 + (x1 - x0) * (k_ + 0.5) / 9 + rng.uniform(-4, 4)
                 Rb.box((x, y1 - 1.0, 3.0), (rng.uniform(4, 9), 1.2, rng.uniform(3, 9)), mats_[k_ % 3])
             for ob in Rb.build(shadows=True):
@@ -1592,7 +1592,8 @@ def build_effects(data):
             fcols = e.get("fire_colors", [e.get("fire", "#19ff3c")])
             fsz = e.get("fire_size", (1.0, 2.4))
             core = _fx_mat("firecore", e.get("fire_core", "#fff27a"), 7.0) if e.get("fire_core") else None
-            spots = [(rng.uniform(x0 + 5, x1 - 5), rng.uniform(y0 + 3, y1 - 2), fsz) for _ in range(e.get("fires", 14))]
+            fx0, fy0, fx1, fy1 = e.get("fire_region", (x0, y0, x1, y1))
+            spots = [(rng.uniform(fx0 + 5, fx1 - 5), rng.uniform(fy0 + 3, fy1 - 2), fsz) for _ in range(e.get("fires", 14))]
             nx0, ny0, nx1, ny1 = e.get("near", (0, 0, 0, 0))   # optional rubble + small fires around the actors
             avoid = e.get("avoid", [])
             def _free(x, y, r):
@@ -1640,7 +1641,7 @@ def build_effects(data):
                 m_s["no_haze"] = True
                 life_ = e.get("smoke_life", 3.0) * fps
                 for c_ in range(e["smoke"]):
-                    sx, sy = rng.uniform(x0 + 8, x1 - 8), rng.uniform(y0 + 4, y1 - 4)
+                    sx, sy = rng.uniform(fx0 + 8, fx1 - 8), rng.uniform(fy0 + 4, fy1 - 4)
                     for p_ in range(5):
                         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
                         ob = bpy.context.object

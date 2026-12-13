@@ -1,0 +1,9 @@
+{
+  "use": "temple of powers, courtyard, power crystal, altar, ceremony, superpowers given, heroes, columns, braziers",
+  "look": "day",
+  "surface": "concrete",
+  "ambience": null,
+  "stage": [-20, -7, 20, 8],
+  "lanes": [[-26, 0.5, 26, 0.5], [-26, 4.0, 26, 4.0]],
+  "spots": [[-14, 6, 160], [15, 6, 200], [-17, -4, 120], [17, -4, 240]]
+}

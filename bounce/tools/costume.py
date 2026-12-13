@@ -274,6 +274,171 @@ def thor_paint(part, x, y, z, nx, ny, nz, out):
     return out
 
 
+def iron_paint(part, x, y, z, nx, ny, nz, out):
+    """Armoured suit: hot-rod red with gold forearms, shins and face of the chest plate, a glowing arc reactor."""
+    red, red_d, gold, gold_d = hexc("#B3141C"), hexc("#7A0D12"), hexc("#E0B23A"), hexc("#A67C1E")
+    front = nz < -0.7
+    side = np.abs(nx) > 0.7
+    out[:] = np.where(side[..., None], red_d, red)
+    out[np.mod(y + 1.0, 0.5) < 0.04] = red_d                                            # plate seams
+    if part == "Torso":
+        out[front & (np.abs(x) < 0.55) & (y > -0.55) & (y < 0.35)] = gold                # gold ab plate
+        out[front & (np.abs(x) < 0.55) & (np.abs(y + 0.1) < 0.03)] = gold_d
+        r = np.hypot(x, y - 0.55)
+        out[front & (r < 0.3)] = hexc("#9AA3AD")
+        out[front & (r < 0.22)] = hexc("#DFFBFF")                                        # arc reactor
+        out[front & (r < 0.12)] = hexc("#FFFFFF")
+    if part in ("Left Arm", "Right Arm"):
+        out[(y < 0.0) & (y > -0.8)] = gold
+        out[(y < 0.0) & (y > -0.8) & (np.mod(y * 6, 1.0) < 0.12)] = gold_d
+        out[(ny < -0.7)] = hexc("#DFFBFF")                                                # repulsor palms
+    if part in ("Left Leg", "Right Leg"):
+        out[front & (y < 0.3) & (y > -0.6)] = gold
+        out[y < -0.6] = red_d
+    return out
+
+
+def _star_mask(x, y):
+    return star(x, y)
+
+
+def cap_paint(part, x, y, z, nx, ny, nz, out):
+    """Star-spangled soldier: navy suit, white star in a ring, red-and-white stripes on the belly, red gloves/boots."""
+    base = suit("#1E3A8A", "#142966", "#E9ECF2", emblem=_star_mask, emblem_col="#F4F6FA", boots="#9B1B20",
+                gloves="#9B1B20", belt="#6B4A2A")
+    base(part, x, y, z, nx, ny, nz, out)
+    if part == "Torso":
+        front, back = nz < -0.7, nz > 0.7
+        band = (y < -0.12) & (y > -0.62)
+        stripes = np.where(np.mod(np.floor((x + 1) * 5), 2) > 0, 1, 0).astype(bool)
+        out[(front | back) & band & stripes] = hexc("#B3141C")
+        out[(front | back) & band & ~stripes] = hexc("#F4F6FA")
+    return out
+
+
+def panther_paint(part, x, y, z, nx, ny, nz, out):
+    """Black vibranium suit with silver triangle lines and a silver claw necklace."""
+    black, black2, silver, violet = hexc("#141418"), hexc("#1F1F26"), hexc("#C9CED6"), hexc("#8E6BD8")
+    front = nz < -0.7
+    out[:] = black
+    tri = np.abs(np.mod(x * 3 + np.abs(np.mod(y * 3, 2) - 1), 1.0) - 0.5) < 0.04
+    out[tri] = black2
+    if part == "Torso":
+        neck = np.abs(y - (0.95 - 0.55 * (1 - np.abs(x)))) < 0.05
+        out[front & neck & (y > 0.3)] = silver
+        out[front & neck & (y > 0.3) & (np.mod(x * 8, 1.0) < 0.3)] = violet
+        out[front & (np.abs(np.abs(x) - (0.25 + 0.5 * (1 - (y + 1) / 2))) < 0.04) & (y < 0.3)] = silver
+    if part in ("Left Arm", "Right Arm"):
+        out[(np.abs(nx) > 0.7) & (np.abs(z) < 0.05)] = silver
+        out[y < -0.8] = silver * 0.7                                                       # claws
+    if part in ("Left Leg", "Right Leg"):
+        out[(np.abs(nx) > 0.7) & (np.abs(z) < 0.05)] = silver
+    return out
+
+
+def witch_paint(part, x, y, z, nx, ny, nz, out):
+    """Chaos witch: crimson corset with a darker V, long red sleeves, dark trousers and boots."""
+    red, red_d, dark, black = hexc("#A3122A"), hexc("#6B0A1B"), hexc("#3A0E18"), hexc("#1C0B10")
+    front = nz < -0.7
+    out[:] = red
+    if part == "Torso":
+        out[front & (np.abs(x) < 0.15 + 0.5 * (1 - (y + 1) / 2)) & (y > 0.1)] = red_d
+        out[(y < -0.4) & (y > -0.6)] = black
+        out[front & (np.abs(x) < 0.02)] = red_d
+    if part in ("Left Arm", "Right Arm"):
+        out[np.mod(y * 4, 1.0) < 0.08] = red_d
+        out[y < -0.7] = hexc("#F2CBA8")
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = dark
+        out[y < -0.3] = black
+    return out
+
+
+def strange_paint(part, x, y, z, nx, ny, nz, out):
+    """Sorcerer: deep blue tunic with a gold amulet, brown sash, grey-wrapped forearms, dark trousers."""
+    blue, blue_d, gold, brown, wrap = hexc("#1F3E73"), hexc("#132849"), hexc("#E0B23A"), hexc("#7A4A2C"), hexc("#9A9AA2")
+    front = nz < -0.7
+    out[:] = blue
+    if part == "Torso":
+        out[front & (np.abs(x - (y - 0.1) * 0.35) < 0.08)] = blue_d                       # wrap fold
+        out[(y < -0.35) & (y > -0.65)] = brown
+        r = np.hypot(x, y - 0.45)
+        out[front & (r < 0.22)] = gold
+        out[front & (r < 0.12)] = hexc("#3FD46B")                                         # the green eye
+    if part in ("Left Arm", "Right Arm"):
+        out[y < -0.1] = wrap
+        out[(y < -0.1) & (np.mod(y * 6 + x, 1.0) < 0.2)] = wrap * 0.75
+        out[y < -0.85] = hexc("#F2CBA8")
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = blue_d
+        out[y < -0.4] = hexc("#2B1A12")
+    return out
+
+
+def widow_paint(part, x, y, z, nx, ny, nz, out):
+    """Spy suit: matte black, grey belt with a red hourglass buckle, silver wrist bands."""
+    black, black2, grey, red, silver = hexc("#16161A"), hexc("#24242C"), hexc("#55585F"), hexc("#D11A2A"), hexc("#C9CED6")
+    front = nz < -0.7
+    out[:] = black
+    out[np.abs(nx) > 0.7] = black2
+    if part == "Torso":
+        b = (y < -0.55) & (y > -0.78)
+        out[b] = grey
+        hx, hy = x / 0.16, (y + 0.665) / 0.12
+        out[front & b & (np.abs(hx) < np.abs(hy) + 0.15) & (np.abs(hy) < 1)] = red
+        out[front & (np.abs(x) < 0.03) & (y > 0.2)] = black2                              # zip
+    if part in ("Left Arm", "Right Arm"):
+        out[(y < -0.45) & (y > -0.6)] = silver
+        out[y < -0.8] = black2
+    return out
+
+
+def marvel_paint(part, x, y, z, nx, ny, nz, out):
+    """Cosmic flyer: blue suit with a red middle, a gold star on the chest, red sides on the legs, red boots."""
+    blue, blue_d, red, gold = hexc("#1C3F94"), hexc("#122B66"), hexc("#C7262C"), hexc("#F2C94C")
+    front = nz < -0.7
+    out[:] = blue
+    out[np.abs(nx) > 0.7] = blue_d
+    if part == "Torso":
+        out[(y < 0.1) & (y > -1.0)] = red
+        out[(y < -0.6) & (y > -0.72)] = gold
+        out[front & star(x / 0.4, (y - 0.5) / 0.4)] = gold
+        out[front & (np.abs(y - 0.12) < 0.04)] = gold
+    if part in ("Left Arm", "Right Arm"):
+        out[y < -0.5] = red
+        out[(y < -0.5) & (y > -0.56)] = gold
+    if part in ("Left Leg", "Right Leg"):
+        out[(np.abs(nx) > 0.7)] = red
+        out[y < -0.35] = red
+        out[(y < -0.35) & (y > -0.41)] = gold
+    return out
+
+
+def scarred_paint(part, x, y, z, nx, ny, nz, out):
+    """OVERLAY on the kid's own clothes: metal replaces the burned arms from the elbow down, a riveted metal patch
+    on the chest's left side and the left shin (the night the temple burned)."""
+    metal, metal_d, metal_l = hexc("#8A9099"), hexc("#596069"), hexc("#B5BCC6")
+    front = nz < -0.7
+    def plate(m):
+        sub = out[m]
+        sub[:] = metal
+        out[m] = sub
+        out[m & (np.mod(y + 1.0, 0.33) < 0.04)] = metal_d
+        out[m & (np.hypot(np.mod(x + 1.0, 0.33) - 0.16, np.mod(y + 1.0, 0.33) - 0.1) < 0.035)] = metal_l
+    if part in ("Left Arm", "Right Arm"):
+        plate((y < 0.05 + 0.1 * np.sin(x * 9 + z * 7)) & np.ones_like(y, bool))
+        out[(np.abs(y - 0.05 - 0.1 * np.sin(x * 9 + z * 7)) < 0.04)] = hexc("#3A2A22")      # burned edge
+    if part == "Torso":
+        m = front & (x > 0.15) & (np.hypot(x - 0.6, y - 0.3) < 0.45 + 0.06 * np.sin(y * 12))
+        plate(m)
+    if part == "Left Leg":
+        plate(front & (y < -0.15) & (y > -0.75))
+    return out
+
+
+scarred_paint.overlay = True
+
+
 COSTUMES = {
     "thor": thor_paint,
     "jax_hero": quicksilver_paint,
@@ -282,6 +447,15 @@ COSTUMES = {
     "ben_tiny": banner_paint,
     "ben_giant": giant_paint,
     "gloom": doom_paint,
+    "iron": iron_paint,
+    "cap": cap_paint,
+    "panther": panther_paint,
+    "witch": witch_paint,
+    "strange": strange_paint,
+    "widow": widow_paint,
+    "marvel": marvel_paint,
+    "masked": scarred_paint,
+    "thor_iw": thor_paint,
 }
 
 
@@ -299,6 +473,8 @@ def paint_avatar(name):
         m = pid == k
         P, N = pos[m], nrm[m]
         out = np.zeros((m.sum(), 3), np.float32)
+        if getattr(fn, "overlay", False):
+            out[:] = im[m, :3]
         fn(pname, P[:, 0], P[:, 1], P[:, 2], N[:, 0], N[:, 1], N[:, 2], out)
         im[m, :3] = np.clip(out, 0, 255)
         im[m, 3] = 255

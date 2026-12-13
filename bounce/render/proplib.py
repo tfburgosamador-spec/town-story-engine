@@ -660,12 +660,35 @@ def hammer(k):
         k.box((0.06, 0.8, 0.8), (x, 0, 2.35), "#6b737d", rough=0.3, bevel=0.0)              # face plates
 
 
+def shield(k):
+    """Round star shield: red and white rings, blue centre, white star (lies flat; held face-out)."""
+    for r, z, col in ((1.3, 0.0, "#b3141c"), (1.02, 0.03, "#eef0f4"), (0.76, 0.06, "#b3141c"), (0.5, 0.09, "#1e3a8a")):
+        k.cyl(r, 0.16, (0, 0, z + 0.08), col, sides=28, rough=0.35, bevel=0.02)
+    for a in range(5):                                                                     # star: five thin arms
+        import math as _m
+        t = _m.radians(90 + 72 * a)
+        k.box((0.12, 0.42, 0.04), (_m.cos(t) * 0.18, _m.sin(t) * 0.18, 0.27), "#f4f6fa", rough=0.3, bevel=0.0,
+              rot=(0, 0, _m.degrees(t) - 90))
+
+
+def stormbreaker(k):
+    """Thunder axe: long wooden handle, a wide silver blade on one side and a hammer block on the other."""
+    k.cyl(0.13, 3.0, (0, 0, 1.5), "#7a5230", sides=10, rough=0.8, bevel=0.02)
+    for z in (0.5, 1.0, 1.5):
+        k.cyl(0.15, 0.08, (0, 0, z), "#c9ced6", sides=10, rough=0.3, bevel=0.0)              # silver bands
+    k.box((0.7, 0.55, 0.7), (0, 0, 2.75), "#8a9099", rough=0.3, bevel=0.06)                 # hub
+    k.box((0.65, 0.5, 0.55), (-0.62, 0, 2.75), "#9aa3ad", rough=0.3, bevel=0.05)            # hammer side
+    for j, (x, h) in enumerate(((0.55, 0.7), (0.85, 1.0), (1.15, 1.4), (1.45, 1.85), (1.72, 2.3))):   # flared axe blade
+        k.box((0.32, 0.26, h), (x, 0, 2.75), "#c9ced6" if j % 2 else "#b8bec7", rough=0.2, bevel=0.03)
+    k.box((0.14, 0.3, 2.35), (1.93, 0, 2.75), "#8fd0ff", rough=0.2, emit=5.0, bevel=0.0)     # crackling blue edge
+
+
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
     "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
     "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
-    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask hammer").split()}
+    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask hammer shield stormbreaker").split()}
 
 
 def build(name, parent=None):

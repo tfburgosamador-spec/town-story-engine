@@ -833,7 +833,7 @@ def build_beat(plan, i):
                 S.effect(t + 0.2 * k, "sparkle", pos=(ax, ay, 7.0 + sz), n=3, area=sz * 1.2, color=col)
             S.effect(t, "sfx", name="rise", gain=1.0)
             S.effect(t + hold * 0.5, "sfx", name="sparkle", gain=1.0)
-        elif verb == "lightning":   # {"xy": [x, y]}: a jagged bolt from the sky, a white flash, dust
+        elif verb == "lightning":   # {"xy": [x, y], "color", "flash_color"}: a jagged bolt from the sky, a white flash, dust
             import random as _rnd
             rr = _rnd.Random(i * 31 + 7)
             x, y = d.get("xy", (a.value("root.x", t), a.value("root.y", t)))
@@ -843,9 +843,10 @@ def build_beat(plan, i):
                 pts.append((x + rr.uniform(-2.5, 2.5) * (1 - k / 8), y + rr.uniform(-1.5, 1.5) * (1 - k / 8), zz))
             pts.append((x, y, 0.0))
             for k in range(len(pts) - 1):
-                S.effect(t, "beam", a=pts[k], b=pts[k + 1], radius=0.45, dur=0.45, grow=0.01, color="#d8ecff",
+                S.effect(t, "beam", a=pts[k], b=pts[k + 1], radius=0.45, dur=0.45, grow=0.01, color=d.get("color", "#d8ecff"),
                          strength=12.0, wobble=0.3)
-            S.effect(t, "blast", pos=(x, y, 1.0), size=d.get("flash", 7.0), dur=0.5, color="#bfe0ff", strength=6.0, alpha=0.6)
+            S.effect(t, "blast", pos=(x, y, 1.0), size=d.get("flash", 7.0), dur=0.5, color=d.get("flash_color", "#bfe0ff"),
+                     strength=6.0, alpha=0.6)
             S.effect(t + 0.05, "dust", pos=(x, y, 0.0), n=10, spread=4.0, size=0.9)
             S.effect(t, "impact", pos=(x, y, 0.0), radius=4.0, n=10, style="ground")
             S.effect(t, "sfx", name="thunder", gain=1.2)
