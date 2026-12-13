@@ -30,7 +30,8 @@ CAST = {
     "strange": ("remy", None, None, {"color": "#B3191E", "length": 3.4}, None, None),
     "widow":   ("nora", None, None, None, None, (0.75, 0.16, 0.10)),
     "marvel":  ("lily", None, None, None, None, None),
-    "masked":  ("red", None, None, None, {"color": "#2BFF4A", "strength": 3.5, "size": 1.14, "hidden": True}, None),
+    "masked":  ("red", [1], None, None, {"color": "#2BFF4A", "strength": 3.5, "size": 1.14, "hidden": True}, None),
+    "red_hair": ("red", [1], None, None, None, None),       # the masked kid before the fire: no beanie
     "thor_iw": ("thor", [1], (0.96, 0.80, 0.66), {"color": "#B3191E", "length": 3.6},
                 {"color": "#5AB8FF", "strength": 3.2, "size": 1.12, "hidden": True}, (0.55, 0.40, 0.22)),
 }
@@ -204,7 +205,8 @@ def thor_faces():
 def main():
     for name, spec in CAST.items():
         make_folder(name, *spec)
-        costume.paint_avatar(name)
+        if name in costume.COSTUMES:
+            costume.paint_avatar(name)
     MK.full_mask("iron", iron_helmet())
     MK.full_mask("panther", panther_mask())
     overlay_faces("cap", under=MK.domino((30, 58, 138, 255), (233, 236, 242, 255)))
