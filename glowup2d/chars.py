@@ -647,6 +647,13 @@ def mouth(ctx, t, L, expr):
         ctx.set_line_width(7)
         ctx.stroke()
         return
+    if expr in ("meh", "determined") and max(L["teeth"], L.get("green", 0.0)) < 0.5:
+        ctx.move_to(-48, my - 2)  # nice teeth now: a calm closed smile
+        ctx.curve_to(-22, my + 18, 24, my + 18, 50, my - 4)
+        src(ctx, INK)
+        ctx.set_line_width(7)
+        ctx.stroke()
+        return
     # meh / determined: crooked open mouth with bad teeth
     h = 34 if expr == "meh" else 26
     ctx.save()
@@ -700,15 +707,13 @@ def _tooth(ctx, cx, top, tw, th, rot, lower=False, rr=0.38):
 
 
 SMILES = {
-    # style: mouth width, mouth bottom, corner lift, upper (x half-width, height), lower (half-width, height),
-    #        gap between rows, tooth roundness, teeth per row
-    "a": dict(wide=90, bot=50, lift=0, up=(76, 24), lo=(60, 19), gap=8, rr=0.38, n=8),   # natural, open
-    "b": dict(wide=100, bot=40, lift=0, up=(86, 26), lo=(70, 20), gap=0, rr=0.30, n=10),  # hollywood bite
-    "c": dict(wide=86, bot=50, lift=16, up=(72, 22), lo=(56, 18), gap=6, rr=0.55, n=8),   # sweet, curved
+    # The user picked C ("tierna") exactly as in the options picture, with a soft grey outline instead of black.
+    "c": dict(wide=86, bot=44, lift=16, up=(72, 22), lo=(58, 18), gap=8, rr=0.55, n=8),
 }
+TOOTH_LINE = "#a89a98"  # soft outline for the nice teeth
 
 
-def _neat_row(ctx, half, ytop, h, n, lower, lift, rr, L, curve=0.0):
+def _neat_row(ctx, half, ytop, h, n, lower, lift, rr, L):
     ws = [1.0 + 0.08 * (1 - abs((i + 0.5) / n * 2 - 1)) for i in range(n)]  # middle a touch wider
     tot = sum(ws)
     x = -half
@@ -716,15 +721,15 @@ def _neat_row(ctx, half, ytop, h, n, lower, lift, rr, L, curve=0.0):
         tw = 2 * half * k / tot
         cx = x + tw / 2
         u = cx / half
-        dy = -lift * u * u
-        th = h * (1 - 0.12 * u * u) if not lower else h
+        dy = -lift * u * u if not lower else -lift * 0.6 * u * u
+        th = h * (1 - 0.12 * u * u)
         _tooth(ctx, cx, ytop + dy, tw - 1.5, th, 0.0, lower, rr)
-        fs(ctx, tooth_color(L, i), 3)
+        fs(ctx, tooth_color(L, i), 2.5, stroke=TOOTH_LINE)
         ctx.save()
         _tooth(ctx, cx, ytop + dy, tw - 1.5, th, 0.0, lower, rr)
         ctx.clip()
         ctx.rectangle(cx - tw / 2, ytop + dy + (th * 0.6 if not lower else -th), tw, th * 0.4)
-        src(ctx, "#d6e0ec", 0.4)
+        src(ctx, "#cfd9e6", 0.6)
         ctx.fill()
         ctx.restore()
         if not lower and abs(u) < 0.3:
@@ -738,8 +743,8 @@ def _neat_row(ctx, half, ytop, h, n, lower, lift, rr, L, curve=0.0):
 
 
 def pretty_smile(ctx, my, L):
-    """Wide smile with straight upper AND lower teeth, in one of three styles (L['smile_style'])."""
-    S = SMILES[L.get("smile_style", "a")]
+    """Wide sweet smile with straight upper AND lower teeth (style C)."""
+    S = SMILES["c"]
     wide, lift = S["wide"], S["lift"]
     top, bot = my - 22, my + S["bot"]
 
@@ -758,17 +763,15 @@ def pretty_smile(ctx, my, L):
     ctx.fill()
     uh, lh = S["up"][1], S["lo"][1]
     _neat_row(ctx, S["up"][0], top - 2, uh, S["n"], False, lift, S["rr"], L)
-    bite = top - 2 + uh * 0.92 + S["gap"]  # tips of the lower teeth sit in a straight line under the upper ones
-    _neat_row(ctx, S["lo"][0], bite + lh + 30, lh + 30, S["n"], True, lift, S["rr"], L)
+    lo_bottom = top - 2 + uh + S["gap"] + lh
+    _neat_row(ctx, S["lo"][0], lo_bottom, lh, S["n"], True, lift, S["rr"], L)
     if L.get("braces"):
         line(ctx, [(-S["up"][0], top - 2 + uh * 0.5), (S["up"][0], top - 2 + uh * 0.5)], 3.5, "#8a96a3")
-        pass
     ctx.restore()
     path()
     src(ctx, INK)
     ctx.set_line_width(6)
     ctx.stroke()
-
 
 def teeth(ctx, x, y, w, h, L, lower=False, n=6):
     """A row of teeth from (x, y) w wide, h tall. L['teeth'] yellow, L['green'] green, both = crooked;
@@ -1302,7 +1305,7 @@ def _bruno_hands(pose, t, extra):
     elif pose == "hold":
         h[1] = (220, -520)
     elif pose == "eyes":  # hands up to the face (hand pads drawn over the eyes by extra cover_eyes)
-        h = {-1: (-175 + wob(t, 4, 12), -880), 1: (175 - wob(t, 4, 12), -880)}
+        h = {-1: (-150 + wob(t, 4, 8), -820), 1: (150 - wob(t, 4, 8), -820)}
     return h
 
 
