@@ -42,6 +42,7 @@ OUTFITS = {
     "shirt": dict(top=TITO_SHIRT, bottom=TITO_SHORTS, legs=None, band=None),
     "gym": dict(top="#e5403a", bottom="#26232e", legs=None, band="#ffffff"),
     "party": dict(top="#7fc4ff", bottom="#2c3e66", legs="#2c3e66", band=None),
+    "tee": dict(top="#f4f1ea", bottom="#3a4a6b", legs=None, band=None),
 }
 
 
@@ -67,6 +68,7 @@ def tito(ctx, x, y, s, t, look=None, expr="meh", pose="idle", look_at=(0, 0), ex
     hscale = L["height"]
     belly = L["belly"]
     skin = mix(TITO_SKIN, "#ff6a5a", 0.35 * extra.get("effort", 0.0))
+    skin = mix(skin, "#8fd8ff", 0.6 * extra.get("frozen", 0.0))
 
     # legs + shoes
     ph = t * (9 if pose == "run" else 6)
@@ -431,7 +433,39 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         circle(ctx, px - r * 0.2, py - r * 0.2, r * 0.38)
         src(ctx, "#fff7e8")
         ctx.fill()
+    if extra.get("paste"):  # toothpaste dots on every pimple
+        for px, py, r in PIMPLES[:n]:
+            smooth(ctx, [(px - r * 1.5, py + r * 0.6), (px - r * 0.6, py - r * 1.5), (px + r * 0.2, py - r * 0.6),
+                         (px + r * 1.4, py - r * 1.1), (px + r * 1.5, py + r * 0.7), (px, py + r * 1.3)])
+            fs(ctx, "#ffffff", 3)
+            circle(ctx, px - r * 0.3, py - r * 0.4, r * 0.35)
+            src(ctx, "#bfe3ff")
+            ctx.fill()
+    if extra.get("mask"):  # green face mask
+        ctx.save()
+        ellipse(ctx, 0, 0, 150, 160)
+        ctx.clip()
+        ellipse(ctx, 0, -10, 140, 150)
+        src(ctx, "#8fd36a", 0.95 * extra["mask"])
+        ctx.fill()
+        for i in range(14):
+            circle(ctx, -110 + (i * 53) % 220, -120 + (i * 37) % 240, 6)
+            src(ctx, "#6fb34a", 0.8 * extra["mask"])
+            ctx.fill()
+        ctx.restore()
     eyes(ctx, t, L, expr, look_at)
+    if extra.get("cucumbers"):
+        for side in (-1, 1):
+            circle(ctx, side * 56, -8, 46)
+            fs(ctx, "#4f9a3a", 6)
+            circle(ctx, side * 56, -8, 36)
+            src(ctx, "#c9f0a0")
+            ctx.fill()
+            for k in range(6):
+                a = k * math.pi / 3
+                circle(ctx, side * 56 + 16 * math.cos(a), -8 + 16 * math.sin(a), 4)
+                src(ctx, "#8fc46a")
+                ctx.fill()
     # nose
     ellipse(ctx, 0, 52, 26, 22)
     fs(ctx, "#eaa47a", 5)
@@ -439,6 +473,28 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         ellipse(ctx, side * 10, 60, 5, 4)
         src(ctx, INK)
         ctx.fill()
+    if L.get("boss"):  # the boss pimple: a big angry one on the nose
+        bs = L["boss"]
+        bx, by = 22, 36
+        pulse = 1 + 0.06 * math.sin(t * 8)
+        circle(ctx, bx, by, 52 * bs * pulse)
+        src(ctx, "#f08a7a", 0.5)
+        ctx.fill()
+        circle(ctx, bx, by, 36 * bs * pulse)
+        fs(ctx, "#e5403a", 5)
+        circle(ctx, bx - 8 * bs, by - 10 * bs, 12 * bs)
+        src(ctx, "#fff7e8")
+        ctx.fill()
+        if L.get("boss_face", 1):
+            for side in (-1, 1):
+                circle(ctx, bx + side * 12 * bs, by + 4 * bs, 4.5 * bs)
+                src(ctx, INK)
+                ctx.fill()
+                line(ctx, [(bx + side * 20 * bs, by - 8 * bs), (bx + side * 5 * bs, by - 2 * bs)], 3.5 * bs)
+            ctx.arc(bx, by + 22 * bs, 9 * bs, 1.15 * math.pi, 1.85 * math.pi)
+            src(ctx, INK)
+            ctx.set_line_width(3.5 * bs)
+            ctx.stroke()
     mouth(ctx, t, L, expr)
     if expr == "love" or extra.get("blush"):
         for side in (-1, 1):
@@ -462,6 +518,10 @@ def eyes(ctx, t, L, expr, look_at):
         if expr == "love":
             heart(ctx, ex, ey + 4, 30 + 3 * math.sin(t * 10))
             fs(ctx, "#ff3d6e", 5)
+            continue
+        if expr == "sneeze":
+            line(ctx, [(ex - 24, ey - 10), (ex + 4 * side, ey), (ex - 24, ey + 10)] if side < 0 else
+                 [(ex + 24, ey - 10), (ex - 4, ey), (ex + 24, ey + 10)], 7)
             continue
         if expr == "happy" or blink:
             ctx.arc(ex, ey + 10, 26, 1.15 * math.pi, 1.85 * math.pi)
@@ -537,7 +597,7 @@ def mouth(ctx, t, L, expr):
         teeth(ctx, -62, my - 14, 124, 22, L)
         ctx.restore()
         return
-    if expr == "shock":
+    if expr in ("shock", "sneeze"):
         ellipse(ctx, 0, my + 6, 30, 38 + 3 * math.sin(t * 12))
         fs(ctx, "#5a1a22", 6)
         return
@@ -972,6 +1032,20 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
     smooth(ctx, [(-20, -150), (40, -178), (80, -160), (30, -150)])
     src(ctx, "#ffffff", 0.35)
     ctx.fill()
+    if extra.get("pimple"):
+        bs = extra["pimple"]
+        circle(ctx, 0, -92, 42 * bs)
+        src(ctx, "#f08a7a", 0.5)
+        ctx.fill()
+        circle(ctx, 0, -92, 29 * bs)
+        fs(ctx, "#e5403a", 5)
+        circle(ctx, -8 * bs, -101, 9 * bs)
+        src(ctx, "#fff7e8")
+        ctx.fill()
+        for side in (-1, 1):
+            circle(ctx, side * 10 * bs, -90, 4 * bs)
+            src(ctx, INK)
+            ctx.fill()
     # brows (thick, confident)
     for side in (-1, 1):
         line(ctx, [(side * 22, -40 + (6 if expr in ("smug", "laugh") else 0)), (side * 68, -48)], 13, BRUNO_HAIR)
