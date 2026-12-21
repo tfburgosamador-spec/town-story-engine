@@ -562,8 +562,8 @@ def build_beat(plan, i):
             J.jump(a, t, dx=d.get("dx", 0.0), dy=d.get("dy", 0.0), height=d.get("height"), scene=S)
         elif verb == "hop":
             J.hop(a, t, scene=S)
-        elif verb == "pose":
-            A.pose(a, t, d["pose"], face=d.get("face"))
+        elif verb == "pose":                         # optional "dur" (s): slow, fluid travel instead of a snap
+            A.pose(a, t, d["pose"], dur=d.get("dur"), face=d.get("face"))
             reactions.append((t, a))
         elif verb == "look":
             A.look(a, t, turn=d.get("turn", 0.0), nod=d.get("nod", 0.0))
@@ -858,8 +858,9 @@ def build_beat(plan, i):
                          strength=12.0, wobble=0.3)
             S.effect(t, "blast", pos=(x, y, 1.0), size=d.get("flash", 7.0), dur=0.5, color=d.get("flash_color", "#bfe0ff"),
                      strength=6.0, alpha=0.6)
-            S.effect(t + 0.05, "dust", pos=(x, y, 0.0), n=10, spread=4.0, size=0.9)
-            S.effect(t, "impact", pos=(x, y, 0.0), radius=4.0, n=10, style="ground")
+            if d.get("ground", True):                # off when the bolt strikes a raised weapon, not the floor
+                S.effect(t + 0.05, "dust", pos=(x, y, 0.0), n=10, spread=4.0, size=0.9)
+                S.effect(t, "impact", pos=(x, y, 0.0), radius=4.0, n=10, style="ground")
             S.effect(t, "sfx", name="thunder", gain=1.2)
         elif verb == "zap":   # {"target": "jax" | "xy": [x, y]}: arms out, green energy in both hands, bolts fly
             A.pose(a, t, "hold_forward", face=d.get("face", "evil")); reactions.append((t, a))
@@ -895,6 +896,106 @@ def build_beat(plan, i):
             for k in range(int(dur * 4)):
                 S.effect(t + 0.25 * k, "sparkle", pos=(ax, ay, 4.0), n=4, area=2.2, color=col)
             S.effect(t, "sfx", name="sparkle", gain=1.0)
+        elif verb == "swing":   # {"target", "stop": false}: weapon swing with wind-up, fast strike, follow-through
+            if d.get("target"):
+                tg = actors[d["target"]]
+                W.face(a, t - 0.5, tg.value("root.x", t), tg.value("root.y", t) + CHEAT, scene=S)
+            wind = d.get("wind", 0.4)
+            A.pose(a, t - wind, {"rarm.swing": 178, "rarm.raise": -28, "larm.swing": 40, "torso.twist": 26,
+                                 "torso.pitch": -8, "head.nod": -6}, dur=wind * 0.8, face=d.get("face", "furious"))
+            A.pose(a, t, {"rarm.swing": 70, "rarm.raise": 6, "larm.swing": -10, "torso.twist": -24, "torso.pitch": 14,
+                          "head.nod": 8}, dur=0.1)
+            if not d.get("stop"):
+                A.pose(a, t + 0.12, {"rarm.swing": 25, "rarm.raise": 10, "torso.twist": -32, "torso.pitch": 18},
+                       dur=0.28)
+            ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
+            for k in range(5):                          # electric trail along the arc
+                f_ = k / 4.0
+                S.effect(t - 0.08 + 0.025 * k, "sparkle", pos=(ax - math.sin(yw) * (1.5 + 1.5 * f_),
+                         ay + math.cos(yw) * (1.5 + 1.5 * f_), 7.5 - 4.0 * f_), n=2, area=0.6,
+                         color=d.get("color", "#9fd8ff"))
+            S.effect(t - 0.1, "sfx", name="whoosh", gain=1.0)
+            reactions.append((t, a))
+        elif verb == "block":   # {"until"}: weapon raised across the body, braced; sparks fly where it is hit
+            t_end = at(d["until"]) if "until" in d else min(dur, t + 1.0)
+            A.pose(a, t, {"rarm.swing": 120, "rarm.raise": -40, "rarm.twist": 30, "larm.swing": 95, "larm.raise": 20,
+                          "torso.pitch": 6, "head.nod": 6}, dur=d.get("dur", 0.15), face=d.get("face", "angry"))
+            if t_end < dur - 0.25:
+                A.pose(a, t_end, {"rarm.swing": 88, "rarm.raise": -4, "larm.swing": 0, "larm.raise": 0}, dur=0.25)
+        elif verb == "ray":     # {"target", "until", "through": 9}: one arm out, a thick beam from the hand right
+            tg = actors[d["target"]]                    #   through the target and out the far side, sparks, shaking
+            busy.add(d["target"])
+            t_end = at(d["until"]) if "until" in d else min(dur, t + 1.5)
+            tx, ty = tg.value("root.x", t), tg.value("root.y", t)
+            if d.get("turn", True):
+                W.face(a, t - 0.3, tx, ty + CHEAT, scene=S)
+            A.pose(a, t - 0.15, {"rarm.swing": 92, "rarm.raise": 0, "rarm.twist": 0, "larm.swing": 20, "torso.twist": -14,
+                                 "torso.pitch": -4}, dur=0.15, face=d.get("face", "furious"))
+            ax, ay, yw = a.value("root.x", t), a.value("root.y", t), math.radians(a.value("root.yaw", t))
+            hx = ax - math.sin(yw) * 2.2 + math.cos(yw) * 1.4
+            hy = ay + math.cos(yw) * 2.2 + math.sin(yw) * 1.4
+            hz = d.get("z", 3.5)
+            vx, vy = tx - hx, ty - hy
+            L_ = math.hypot(vx, vy) or 1.0
+            ex, ey = tx + vx / L_ * d.get("through", 9.0), ty + vy / L_ * d.get("through", 9.0)
+            col = d.get("color", "#19ff3c")
+            hold = max(0.4, t_end - t)
+            S.effect(t - 0.25, "orb", pos=(hx, hy, hz), dur=hold + 0.3, size=0.7, color=col, strength=6.0)
+            S.effect(t, "beam", a=(hx, hy, hz), b=(ex, ey, hz - 0.3), radius=d.get("radius", 0.42), dur=hold, grow=0.1,
+                     color=col, strength=7.0, wobble=0.12)
+            S.effect(t, "beam", a=(hx, hy, hz), b=(ex, ey, hz - 0.3), radius=0.14, dur=hold, grow=0.08,
+                     color="#eaffea", strength=12.0, wobble=0.05)
+            S.effect(t, "blast", pos=(tx, ty, hz), size=4.0, dur=0.5, color=col, strength=5.0, alpha=0.55)
+            for k in range(int(hold / 0.18) + 1):
+                tk = t + 0.18 * k
+                S.effect(tk, "sparkle", pos=(tx, ty, hz), n=3, area=1.4, color=col)
+                S.effect(tk + 0.09, "sparkle", pos=(tx + vx / L_ * 2.5, ty + vy / L_ * 2.5, hz), n=2, area=1.0,
+                         color="#eaffea")
+                if k % 2 == 0:
+                    S.effect(tk, "impact", pos=(tx, ty, hz), radius=1.6, n=8)
+                if k % 3 == 0:
+                    S.effect(tk, "sfx", name="zap", gain=0.8)
+            S.effect(t, "sfx", name="rise", gain=1.0)
+            if t_end < dur - 0.3:
+                A.pose(a, t_end, "neutral", dur=0.3)
+            reactions.append((t, a))
+        elif verb == "shake":   # {"until", "amp": 0.18}: the body trembles (hit by a beam, straining)
+            t_end = at(d["until"]) if "until" in d else min(dur, t + 1.0)
+            x0, y0 = a.value("root.x", t), a.value("root.y", t)
+            amp, k, sgn = d.get("amp", 0.18), 0, 1
+            while t + k * 0.06 < t_end:
+                a.move(t + k * 0.06, 0.05, {"root.x": x0 + sgn * amp, "root.y": y0 + (k % 3 - 1) * amp * 0.5}, ease="smooth")
+                sgn, k = -sgn, k + 1
+            a.move(t_end, 0.08, {"root.x": x0, "root.y": y0}, ease="smooth")
+        elif verb == "odin":    # {"dur": 3, "color"}: golden power bursting out of a body: bolts, flashes, sparks
+            import random as _rnd
+            rr = _rnd.Random(i * 53 + 11)
+            hold = d.get("dur", 3.0)
+            col = d.get("color", "#ffd23a")
+            px, py = a.value("root.x", t), a.value("root.y", t)
+            pz = d.get("z", 1.2)
+            n = int(hold / 0.14)
+            for k in range(n):
+                tk = t + hold * k / n
+                u = k / max(1, n - 1)
+                S.effect(tk, "sparkle", pos=(px, py, pz + 1.0), n=3 + int(3 * u), area=2.0 + 3.0 * u, color=col)
+                ang = rr.uniform(0, 2 * math.pi)
+                r0, r1 = rr.uniform(0.3, 1.2), rr.uniform(2.5, 4.5 + 4 * u)
+                S.effect(tk, "beam", a=(px + math.cos(ang) * r0, py + math.sin(ang) * r0, pz + rr.uniform(0, 1.5)),
+                         b=(px + math.cos(ang) * r1, py + math.sin(ang) * r1, pz + rr.uniform(0.5, 4.0 + 3 * u)),
+                         radius=0.16 + 0.16 * u, dur=0.22, grow=0.02, color=col, strength=14.0, wobble=0.35)
+                if k % 2 == 1:                          # a second bolt the other way
+                    a2 = ang + math.pi * rr.uniform(0.6, 1.4)
+                    S.effect(tk, "beam", a=(px, py, pz + 0.5), b=(px + math.cos(a2) * r1, py + math.sin(a2) * r1,
+                             pz + rr.uniform(1.0, 6.0 + 4 * u)), radius=0.14 + 0.14 * u, dur=0.2, grow=0.02,
+                             color="#fff3b0", strength=14.0, wobble=0.4)
+                if k % 3 == 0:
+                    S.effect(tk, "blast", pos=(px, py, pz + 0.8), size=1.4 + 2.2 * u, dur=0.3, color=col,
+                             strength=3.0 + 2 * u, alpha=0.18 + 0.14 * u)
+                if k % 7 == 3:
+                    S.effect(tk, "sfx", name="zap", gain=0.5 + 0.5 * u)
+            S.effect(t, "sfx", name="rise", gain=1.0)
+            S.effect(t + hold * 0.6, "sfx", name="thunder", gain=0.9)
         elif verb == "hide":
             a.show(t, False)
         elif verb == "vanish":                       # gone forever: poof of sparkles and the person disappears
@@ -1033,7 +1134,8 @@ def build_beat(plan, i):
                 c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
                            az=base_az + daz, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
                            follow=sh.get("follow", False), pose_t=at(sh["pose_at"]) if "pose_at" in sh else None,
-                           world_az=sh.get("world_az", False))
+                           world_az=sh.get("world_az", False), orbit=sh.get("orbit"), orbit_drift=sh.get("orbit_drift"),
+                           roll=sh.get("roll", 0.0))
                 if not others or not _blocked(S, t, others):
                     break
                 S.cuts.pop()
@@ -1041,7 +1143,10 @@ def build_beat(plan, i):
             if c is None:
                 c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
                            az=base_az, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
-                           follow=sh.get("follow", False), world_az=sh.get("world_az", False))
+                           follow=sh.get("follow", False), world_az=sh.get("world_az", False),
+                           orbit=sh.get("orbit"), orbit_drift=sh.get("orbit_drift"), roll=sh.get("roll", 0.0))
+            if "shake" in sh:                         # {"shake": ["w2", "w5"]}: impact / beam camera shake
+                C.shake(c, at(sh["shake"][0]), at(sh["shake"][1]))
             if "kick" in sh:
                 C.kick(c, at(sh["kick"]))
             if "punch" in sh:
