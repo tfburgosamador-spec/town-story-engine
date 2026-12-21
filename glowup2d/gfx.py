@@ -275,12 +275,14 @@ def sticker(ctx, text, x, y, lt, color="#7CE35B", fg=INK, size=110, rot=-0.06, d
     ctx.restore()
 
 
-def hud(ctx, ep, glow, love, t, glow_from=None, glow_t=0.0):
-    """Top boxes: EPISODIO n, GLOW UP %, LUNA %."""
+def hud(ctx, ep, glow, love, t, glow_from=None, glow_t=0.0, label="EPISODIO", love_from=None, love_t=0.0):
+    """Top boxes: EPISODIO (or DÍA) n, GLOW UP %, LUNA %."""
+    if love_from is not None:
+        love = love_from + (love - love_from) * ease_out(love_t)
     g = glow
     if glow_from is not None:
         g = glow_from + (glow - glow_from) * ease_out(glow_t)
-    boxes = [("EPISODIO", str(ep), 190, "#ffd23f"), ("GLOW UP", "%d%%" % round(g), 300, "#7CE35B"),
+    boxes = [(label, str(ep), 190, "#ffd23f"), ("GLOW UP", "%d%%" % round(g), 300, "#7CE35B"),
              ("LUNA", "%d%%" % round(love), 230, "#ff6f9c")]
     x = 40
     for label, val, w, col in boxes:
@@ -293,7 +295,7 @@ def hud(ctx, ep, glow, love, t, glow_from=None, glow_t=0.0):
         ctx.set_line_width(3)
         ctx.stroke()
         draw_text(ctx, label, x + w / 2, y + 34, 34, "#e9e6f0")
-        if label == "LUNA":
+        if label == "LUNA" and val:
             heart(ctx, x + 50, y + 98, 20)
             fs(ctx, col, 3)
             draw_text(ctx, val, x + w / 2 + 22, y + 96, 70, col)

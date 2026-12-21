@@ -126,6 +126,60 @@ def tito(ctx, x, y, s, t, look=None, expr="meh", pose="idle", look_at=(0, 0), ex
             circle(ctx, 0, by, 7)
             fs(ctx, "#ffffff", 3)
         line(ctx, [(0, -350), (0, -160)], 3, INK, 0.5)
+    if extra.get("shirt_up"):  # show the belly / abs under a rolled-up top
+        ctx.save()
+        torso()
+        ctx.clip()
+        ctx.rectangle(-300, -300, 600, 200)
+        src(ctx, skin)
+        ctx.fill()
+        ab = L.get("abs", 0.0)
+        if ab > 0:
+            line(ctx, [(0, -290), (0, -160)], 5, INK, 0.55 * ab)
+            for row in range(3):
+                for side in (-1, 1):
+                    rrect(ctx, side * 8 + (0 if side > 0 else -58), -282 + row * 42, 50, 36, 14)
+                    src(ctx, "#c98a5e", 0.55 * ab)
+                    ctx.fill_preserve()
+                    src(ctx, INK, 0.5 * ab)
+                    ctx.set_line_width(4)
+                    ctx.stroke()
+                    ellipse(ctx, side * 33 + (-4 if side > 0 else 4), -272 + row * 42, 10, 5)
+                    src(ctx, "#ffffff", 0.35 * ab)
+                    ctx.fill()
+        else:
+            circle(ctx, 0, -200, 8)
+            src(ctx, INK, 0.6)
+            ctx.fill()
+        ctx.restore()
+        # rolled-up shirt band
+        rrect(ctx, -bw * 0.9, -322, bw * 1.8, 40, 18)
+        fs(ctx, O["top"])
+    ab = L.get("abs", 0.0)
+    if ab > 0 and not extra.get("shirt_up"):  # abs showing through the shirt
+        a = ab * extra.get("abs_show", 1.0)
+        ctx.save()
+        torso()
+        ctx.clip()
+        for side in (-1, 1):  # pecs
+            ctx.move_to(side * 8, -318)
+            ctx.curve_to(side * 40, -300, side * 76, -302, side * 92, -320)
+            src(ctx, INK, 0.45 * a)
+            ctx.set_line_width(5)
+            ctx.stroke()
+        line(ctx, [(0, -290), (0, -165)], 4, INK, 0.4 * a)
+        for row in range(3):
+            for side in (-1, 1):
+                rrect(ctx, side * 8 + (0 if side > 0 else -54), -282 + row * 40, 46, 34, 14)
+                src(ctx, "#000000", 0.12 * a)
+                ctx.fill_preserve()
+                src(ctx, INK, 0.38 * a)
+                ctx.set_line_width(3.5)
+                ctx.stroke()
+                ellipse(ctx, side * 33 + (-4 if side > 0 else 4), -272 + row * 40, 9, 4)
+                src(ctx, "#ffffff", 0.3 * a)
+                ctx.fill()
+        ctx.restore()
     shade(ctx, torso, "#1d1530", size=(2 * bw, 210), alpha=0.22)
     if belly > 0.3:
         ctx.move_to(-bw * 0.55, -205)

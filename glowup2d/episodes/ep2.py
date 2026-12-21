@@ -1,4 +1,4 @@
-"""GLOW UP - Episodio 2: "La panza" (the viewers voted PANZA).
+"""GLOW UP - Día 2: "La panza" (the viewers voted PANZA). One short = one day.
 
 Hook = the vote result. Deadline = 30 days until Luna's party. Open loop = "Luna did something nobody expected".
 Comedy in the gym, a rival with a face (Bruno), a day-counter montage on a rising track, a transformation on the
@@ -504,6 +504,199 @@ def s_vote(ctx, lt, d, t):
     tito(ctx, 200, 1920, 0.5, t, look=look(0.0, "party"), expr="grin", pose="point")
 
 
+# ---------------------------------------------------------------- day-2 shots
+
+def clock_sticker(ctx, x, y, text, lt, color="#57c7ff"):
+    sticker(ctx, text, x, y, lt, color, size=90, rot=0.06)
+
+
+def s_day2(ctx, lt, d, t):
+    burst(ctx, t, "#ffd6e6", "#ffb8d2", spin=0.3)
+    hearts_rain(ctx, t, 10, 5)
+    cam(ctx, lt, d, 540, 1000, 1.0)
+    luna(ctx, 780, FLOOR + 140, 1.0, t, expr="smile", pose="wave", look_at=(-0.5, 0))
+    k = spring(lt / 0.7)
+    invitation(ctx, 330, 1050 - 300 * (1 - k), 0.95 * (0.5 + 0.5 * k), -0.1 + 0.3 * (1 - k))
+    screen(ctx)
+    calendar(ctx, 300, 560, 0.62, 2, lt)
+    sticker(ctx, "FALTAN 8 DÍAS", 700, 470, lt - 0.25, "#ff4f86", fg="#ffffff", size=78, rot=0.05)
+
+
+def s_one_day(ctx, lt, d, t):
+    burst(ctx, t, "#ff8a7a", "#ff6a5a", spin=0.4)
+    face_cam(ctx, lt, d, 1.55, dy=250)
+    tito(ctx, 540, FLOOR, 1.0, t, look=look(1.0), expr="determined", pose="fist")
+    screen(ctx)
+    sticker(ctx, "1 SOLO DÍA", 540, 1180, lt, "#ffd23f", size=120, rot=-0.05)
+
+
+def s_midnight_tease(ctx, lt, d, t):
+    src(ctx, "#140c2a")
+    ctx.paint()
+    speed_lines(ctx, t, W / 2, 900, 30, 0.12, "#c9a6ff")
+    from episodes.ep1 import clock
+    clock(ctx, 540, 560, 170, 0.0 if lt < 0.4 else 12.0, speed=0)
+    cam(ctx, lt, d, 540, 1200, 1.0, 1.1, kick=0)
+    fn = lambda: tito(ctx, 540, FLOOR + 150, 0.95, t, look=look(0.0), expr="grin", pose="flex", extra={"no_shadow": 1})
+    for a in range(12):  # purple glow around the mystery shape
+        ctx.save()
+        ctx.translate(14 * math.cos(a * math.pi / 6), 14 * math.sin(a * math.pi / 6))
+        silhouette(ctx, fn, (0.79, 0.65, 1.0), 0.35)
+        ctx.restore()
+    silhouette(ctx, fn)
+    sparkles(ctx, t, [(300, 1000), (780, 950), (540, 800)], 40, "#fff6c8")
+    for i, (x, y) in enumerate(((220, 980), (860, 1060))):
+        k = back((lt - 0.2 - i * 0.15) / 0.3)
+        if k > 0:
+            draw_text(ctx, "?", x, y + 12 * math.sin(t * 4 + i), 220, "#ffd23f", 14, scale=k, rot=0.2 * (i - 0.5))
+    screen(ctx)
+    sticker(ctx, "12:00 AM", 540, 830, lt - 0.1, "#c9a6ff", size=90, rot=-0.04)
+
+
+def s_train(ctx, lt, d, t):
+    gym(ctx, t)
+    speed_lines(ctx, t, W / 2, 1000, 26, 0.18, "#ff8a3d")
+    cam(ctx, lt, d, 540, 1100, 1.15, 1.0, kick=0.1)
+    tito(ctx, 540, FLOOR + 60, 1.0, t, look=look(1.0), expr="determined", pose="fist",
+         extra={"effort": 0.5, "jump": 30 * spring(lt / 0.5)})
+    # fire behind him
+    for i in range(9):
+        x = 200 + i * 85
+        h = 200 + 90 * math.sin(t * 9 + i * 1.7)
+        ctx.move_to(x - 50, FLOOR + 60)
+        ctx.curve_to(x - 50, FLOOR - h * 0.5, x, FLOOR - h * 0.6, x, FLOOR - h)
+        ctx.curve_to(x, FLOOR - h * 0.6, x + 50, FLOOR - h * 0.5, x + 50, FLOOR + 60)
+        src(ctx, "#ff8a3d", 0.35)
+        ctx.fill()
+
+
+def s_squats100(ctx, lt, d, t):
+    gym(ctx, t)
+    cam(ctx, lt, d, 540, 1100, 1.05)
+    u = abs(math.sin(lt * 9))
+    tito(ctx, 470, FLOOR + 60, 0.95, t, look=look(0.85), expr="determined", pose="hold",
+         extra={"squash": 0.8 * u, "effort": 0.7, "sweaty": 1})
+    sweat(ctx, 470, FLOOR - 450, t, 4, 180, 1.0)
+    screen(ctx)
+    clock_sticker(ctx, 820, 520, "9:00", lt)
+    draw_text(ctx, "x%d" % min(100, 1 + int(lt / d * 120)), 260, 640, 150, "#ffd23f", 14, shadow=10, rot=-0.08)
+
+
+def s_jumps(ctx, lt, d, t):
+    burst(ctx, t, "#b9f6a0", "#8fe57a", spin=0.6)
+    cam(ctx, lt, d, 540, 1100, 1.05)
+    u = abs(math.sin(lt * 10))
+    tito(ctx, 540, FLOOR + 40, 1.0, t, look=look(0.65), expr="grin", pose="jump" if u > 0.5 else "idle",
+         extra={"jump": 150 * u, "effort": 0.6, "sweaty": 1})
+    sweat(ctx, 540, FLOOR - 560 - 150 * u, t, 5, 200, 1.1)
+    screen(ctx)
+    clock_sticker(ctx, 820, 520, "15:00", lt)
+    draw_text(ctx, "x%d" % min(1000, 1 + int(lt / d * 1200)), 250, 640, 150, "#ffffff", 14, shadow=10, rot=-0.08)
+
+
+def s_km10(ctx, lt, d, t):
+    gym(ctx, t)
+    cam(ctx, lt, d, 540, 1120, 1.12)
+    treadmill(ctx, 600, FLOOR + 80, 1.0, t, 3.0)
+    tito(ctx, 520, FLOOR + 10, 0.88, t * 1.8, look=look(0.45), expr="determined", pose="run",
+         extra={"effort": 0.8, "sweaty": 1})
+    sweat(ctx, 520, FLOOR - 470, t, 6, 220, 1.0)
+    hstreaks(ctx, t, 0.25)
+    screen(ctx)
+    clock_sticker(ctx, 820, 520, "21:00", lt)
+    draw_text(ctx, "%.1f KM" % min(10.0, lt / d * 12), 270, 640, 130, "#57c7ff", 14, shadow=10, rot=-0.08)
+
+
+def s_slip(ctx, lt, d, t):
+    gym(ctx, t)
+    shake(ctx, lt - 0.45, 22, 0.35)
+    cam(ctx, lt, d, 540, 1150, 1.0)
+    # sweat puddle
+    ellipse(ctx, 540, FLOOR + 90, 480, 70)
+    fs(ctx, "#8fd8ff", 6, alpha=0.85)
+    ellipse(ctx, 440, FLOOR + 70, 120, 14)
+    src(ctx, "#ffffff", 0.6)
+    ctx.fill()
+    u = clamp((lt - 0.15) / 0.35)
+    ctx.save()
+    ctx.translate(460 + 260 * u, FLOOR + 90 - 200 * math.sin(u * math.pi))
+    ctx.rotate(-u * 1.5)
+    bruno(ctx, 0, 0, 0.85, t, expr="shock" if lt > 0.1 else "smug", pose="flex", extra={"no_shadow": 1})
+    ctx.restore()
+    if lt > 0.5:
+        impact_star(ctx, 760, FLOOR + 40, 200, lt - 0.5, "#8fd8ff")
+        for i in range(10):  # splash
+            k = clamp((lt - 0.5) / 0.4)
+            a = math.pi + i * math.pi / 9
+            circle(ctx, 740 + math.cos(a) * 300 * k, FLOOR + 60 + math.sin(a) * 220 * k + 300 * k * k, 18 * (1 - k) + 4)
+            src(ctx, "#8fd8ff", 1 - k)
+            ctx.fill()
+
+
+def s_midnight(ctx, lt, d, t):
+    gym(ctx, t, lights=False)
+    ctx.rectangle(0, 0, W, H)
+    src(ctx, "#0a0620", 0.45)
+    ctx.fill()
+    from episodes.ep1 import clock
+    cam(ctx, lt, d, 540, 1150, 1.1, 1.3, kick=0)
+    b = max(0.0, 1.0 - lt / d * 1.1)
+    shake(ctx, 0.0, 5 * (1 - b) + 2, 1)
+    tito(ctx, 540, FLOOR + 40, 1.0, t, look=look(b), expr="shock", pose="idle", extra={"shirt_up": 1, "sweaty": 1})
+    for i in range(8):  # puffs of steam as the belly melts
+        k = (lt * 1.5 + i / 8) % 1
+        circle(ctx, 540 + (i - 3.5) * 50 + 30 * math.sin(i), FLOOR - 250 - k * 400, 40 * (1 - k) + 10)
+        src(ctx, "#ffffff", 0.6 * (1 - k))
+        ctx.fill()
+    screen(ctx)
+    clock(ctx, 850, 470, 120, 12.0, speed=0)
+
+
+def s_abs(ctx, lt, d, t):
+    burst(ctx, t, "#ffe066", "#ffc23d", spin=0.7)
+    speed_lines(ctx, t, W / 2, 1000, 44, 0.35)
+    cam(ctx, lt, d, 540, FLOOR - 300, 1.9, 1.6, kick=0.12)
+    tito(ctx, 540, FLOOR, 1.0, t, look=dict(look(0.0), abs=1.0), expr="grin", pose="flex",
+         extra={"shirt_up": 1})
+    sparkles(ctx, t, [(380, FLOOR - 300), (700, FLOOR - 250), (540, FLOOR - 180), (420, FLOOR - 160),
+                      (660, FLOOR - 330)], 30)
+    screen(ctx)
+    sticker(ctx, "¡CUADRITOS!", 540, 330, lt - 0.15, "#7CE35B", size=110, rot=-0.06)
+    confetti(ctx, lt, 50)
+
+
+def s_shirt_down(ctx, lt, d, t):
+    burst(ctx, t, "#9be7ff", "#6fd3f7", spin=0.5)
+    cam(ctx, lt, d, 540, FLOOR - 330, 1.7, 1.9, kick=0.06)
+    down = lt > 0.35
+    show = clamp((lt - 0.55) / 0.35)
+    tito(ctx, 540, FLOOR, 1.0, t, look=dict(look(0.0), abs=1.0), expr="proud" if not down else "grin",
+         pose="hips" if down else "idle", extra={"shirt_up": not down, "abs_show": show})
+    if lt > 0.55:
+        sparkles(ctx, t, [(400, FLOOR - 300), (690, FLOOR - 250), (540, FLOOR - 200)], 30)
+    screen(ctx)
+    if lt > 0.6:
+        sticker(ctx, "SE NOTAN IGUAL", 540, 330, lt - 0.6, "#ffd23f", size=96, rot=0.05)
+
+
+def s_spit_gym(ctx, lt, d, t):
+    gym_blur(ctx)
+    shake(ctx, lt - 0.1, 16, 0.3)
+    cam(ctx, lt, d, 540, FLOOR - 640, 1.6)
+    bruno(ctx, 540, FLOOR + 60, 1.0, t, expr="spit" if lt > 0.1 else "smug", pose="drink", extra={"shake": True})
+    if lt > 0.1:
+        import random
+        rnd = random.Random(4)
+        for i in range(36):
+            u = clamp((lt - 0.1) / 0.6)
+            a = rnd.uniform(-0.6, 0.6) - 0.15
+            sp = rnd.uniform(500, 1100)
+            x = 560 + math.cos(a) * sp * u * 0.9
+            y = FLOOR + 60 - 690 + 84 + math.sin(a) * sp * u * 0.6 + 600 * u * u
+            circle(ctx, x, y, rnd.uniform(8, 20) * (1 - u * 0.5))
+            fs(ctx, "#c98a5a", 3, alpha=1 - u * 0.6)
+
+
 # ---------------------------------------------------------------- the story
 
 def sfx(*ev):
@@ -515,17 +708,16 @@ SENTENCES = [
         dict(name="votos", draw=s_votes, w=1.2, sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.05, "~riser", 0.25, 0.7),
                                                         (0.65, "ui_confirm_0", 0.6))),
         dict(name="panza", draw=s_belly_wins, trans="zoom", sfx=sfx((0, "~boing", 0.8, 0.8), (0, "punch_0", 0.5)))]),
-    dict(text="Tito tiene treinta días para bajarla antes de la fiesta de Luna.", hl=["treinta", "Luna"], shots=[
-        dict(name="30dias", draw=s_30days, trans="whip", sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.1, "ui_drop_0", 0.5))),
-        dict(name="invitacion", draw=s_invite, trans="whip", dir=-1,
-             sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.4, "~sparkle", 0.5, 1.0)))]),
-    dict(text="Y al final, Luna hizo algo que nadie esperaba.", hl=["final", "nadie"], shots=[
-        dict(name="misterio", draw=s_tease, sfx=sfx((0, "ui_question_0", 0.5), (0.2, "~riser", 0.2, 1.2)))]),
-    dict(text="Día uno: gimnasio.", hl=["gimnasio"], shots=[
-        dict(name="dia1", draw=s_day1, trans="whip", sfx=sfx((0, "~whoosh", 0.5, 0.3), (0.1, "door_open_0", 0.5),
-                                                             (0.3, "metal_0", 0.4)))]),
+    dict(text="Día dos. Faltan ocho días para la fiesta de Luna.", hl=["dos", "fiesta"], shots=[
+        dict(name="dia2", draw=s_day2, trans="whip", sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.1, "ui_drop_0", 0.5),
+                                                             (0.4, "~sparkle", 0.4, 1.0)))]),
+    dict(text="Tito tiene un solo día para quitarse la panza... y a medianoche, pasó algo increíble.",
+         hl=["solo", "increíble"], shots=[
+        dict(name="un_dia", draw=s_one_day, trans="zoom", sfx=sfx((0, "punch_0", 0.4), (0.05, "~ding", 0.3, 0.6))),
+        dict(name="misterio", draw=s_midnight_tease, w=1.4, sfx=sfx((0, "ui_question_0", 0.5), (0.2, "~riser", 0.2, 1.2)))]),
     dict(text="Se subió a la caminadora... y la caminadora lo escupió.", hl=["caminadora", "escupió"], shots=[
-        dict(name="caminadora", draw=s_treadmill, w=1.3, sfx=sfx(*[(i * 0.16, "step_wood_%d" % (i % 5), 0.3) for i in range(12)])),
+        dict(name="caminadora", draw=s_treadmill, w=1.3, trans="whip",
+             sfx=sfx((0, "~whoosh", 0.4, 0.25), *[(i * 0.16, "step_wood_%d" % (i % 5), 0.3) for i in range(12)])),
         dict(name="escupe", draw=s_spit_out, w=0.9, sfx=sfx((0, "~whoosh", 0.7, 0.35), (0.32, "bodyfall_0", 0.9),
                                                            (0.32, "metal_heavy_0", 0.5))),
         dict(name="mareado", draw=s_dizzy, w=0.8, sfx=sfx((0, "~tweet", 0.3, 1.0)))]),
@@ -542,51 +734,43 @@ SENTENCES = [
         dict(name="bruno_dice", draw=s_bruno_says, trans="zoom", sfx=sfx((0, "~whoosh", 0.3, 0.2)))]),
     dict(text="Eso le dolió más que la pesa.", hl=["dolió"], shots=[
         dict(name="dolio", draw=s_hurt, sfx=sfx((0, "~fail", 0.45, 1.6), (0.35, "ui_glitch_0", 0.3)))]),
-    dict(text="Esa noche, Tito le dijo adiós a la pizza.", hl=["adiós", "pizza"], shots=[
-        dict(name="pizza", draw=s_pizza_bye, trans="whip", sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.3, "~sob", 0.3, 1.0)))]),
-    dict(text="Día cinco: diez sentadillas.", hl=["cinco", "sentadillas"], shots=[
-        dict(name="dia5", draw=s_squats, trans="drop", sfx=sfx((0, "ui_drop_1", 0.5), *[(0.1 + i * 0.15, "~pop", 0.25, 0.1) for i in range(9)]))]),
-    dict(text="Día doce: corrió sin caerse.", hl=["doce", "caerse"], shots=[
-        dict(name="dia12", draw=s_run_ok, trans="drop", sfx=sfx((0, "ui_drop_2", 0.5), *[(i * 0.14, "step_wood_%d" % (i % 5), 0.25) for i in range(10)]))]),
-    dict(text="Día veinte: por fin se vio los pies.", hl=["veinte", "pies"], shots=[
-        dict(name="dia20", draw=s_feet, trans="drop", sfx=sfx((0, "ui_drop_3", 0.5), (0.4, "~sparkle", 0.5, 1.0)))]),
-    dict(text="Día veintinueve: doce kilos menos.", hl=["veintinueve", "kilos"], shots=[
-        dict(name="dia29", draw=s_scale, trans="drop", sfx=sfx((0, "ui_drop_0", 0.5), *[(0.05 + i * 0.08, "~tick", 0.3, 0.05) for i in range(12)],
-                                                                (1.05, "ui_confirm_1", 0.6)))]),
-    dict(text="Día treinta. La fiesta.", hl=["treinta", "fiesta"], gap=0.35, shots=[
-        dict(name="dia30", draw=s_party_day, trans="drop", sfx=sfx((0, "ui_drop_1", 0.5)))]),
-    dict(text="Tito entró sin panza, y la camisa por fin le cerró.", hl=["panza", "cerró"], shots=[
-        dict(name="entra", draw=s_enter, w=1.3, flash=True, sfx=sfx((0, "~sparkle", 0.7, 1.4))),
-        dict(name="botones", draw=s_buttons, w=1.0, trans="zoom", sfx=sfx(*[(0.05 + i * 0.09, "~snap", 0.4, 0.08) for i in range(4)],
-                                                                         (0.35, "~ding", 0.5, 1.0)))]),
-    dict(text="Luna lo miró... y le guiñó el ojo.", hl=["miró", "guiñó"], shots=[
-        dict(name="mira", draw=s_luna_sees, w=1.1, sfx=sfx((0, "~whoosh", 0.3, 0.25))),
-        dict(name="guino", draw=s_wink, w=1.0, flash=True, sfx=sfx((0.1, "~sparkle", 0.6, 1.0), (0.15, "~ding", 0.5, 1.0)))]),
+    dict(text="Así que Tito entrenó como nunca.", hl=["entrenó"], shots=[
+        dict(name="entrena", draw=s_train, trans="zoom", sfx=sfx((0, "punch_1", 0.5), (0, "~whoosh", 0.4, 0.3)))]),
+    dict(text="Cien sentadillas. Mil saltos. Diez kilómetros.", hl=["cien", "mil", "diez"], shots=[
+        dict(name="sentadillas", draw=s_squats100, trans="drop", sfx=sfx((0, "ui_drop_1", 0.5), *[(0.1 + i * 0.11, "~pop", 0.22, 0.08) for i in range(9)])),
+        dict(name="saltos", draw=s_jumps, trans="drop", sfx=sfx((0, "ui_drop_2", 0.5), *[(i * 0.1, "step_wood_%d" % (i % 5), 0.3) for i in range(9)])),
+        dict(name="km", draw=s_km10, trans="drop", sfx=sfx((0, "ui_drop_3", 0.5), *[(i * 0.09, "step_wood_%d" % (i % 5), 0.25) for i in range(10)]))]),
+    dict(text="Sudó tanto que Bruno se resbaló.", hl=["sudó", "resbaló"], shots=[
+        dict(name="resbala", draw=s_slip, sfx=sfx((0.15, "~whoosh", 0.5, 0.3), (0.5, "bodyfall_2", 0.9), (0.5, "~spray", 0.4, 0.5)))]),
+    dict(text="Y a medianoche... la panza desapareció.", hl=["medianoche", "desapareció"], gap=0.25, shots=[
+        dict(name="medianoche", draw=s_midnight, sfx=sfx((0, "~ding", 0.6, 1.2), (0.6, "~ding", 0.5, 1.2), (0.3, "~riser", 0.35, 1.2)))]),
+    dict(text="¡Y le salieron cuadritos!", hl=["cuadritos"], shots=[
+        dict(name="cuadritos", draw=s_abs, flash=True, sfx=sfx((0, "~sparkle", 0.7, 1.4), (0.1, "ui_confirm_1", 0.5)))]),
+    dict(text="Se bajó la polera... y los cuadritos se le notaban igual.", hl=["polera", "igual"], shots=[
+        dict(name="polera", draw=s_shirt_down, sfx=sfx((0.3, "cloth_0", 0.6), (0.6, "~sparkle", 0.5, 1.0),
+                                                       (0.65, "~ding", 0.4, 0.8)))]),
     dict(text="Bruno escupió su batido.", hl=["escupió"], shots=[
-        dict(name="batido", draw=s_spit, sfx=sfx((0.08, "~spray", 0.6, 0.6), (0.05, "ui_scratch_1", 0.5)))]),
+        dict(name="batido", draw=s_spit_gym, sfx=sfx((0.08, "~spray", 0.6, 0.6), (0.05, "ui_scratch_1", 0.5)))]),
     dict(text="Pero todavía le quedan la uniceja, los granos y las ojeras.", hl=["uniceja", "granos", "ojeras"], shots=[
         dict(name="falta1", draw=s_still_unibrow, w=1.6, sfx=sfx((0, "ui_error_0", 0.35))),
         dict(name="falta2", draw=s_still_pimples, w=0.8, sfx=sfx((0, "ui_error_1", 0.35))),
         dict(name="falta3", draw=s_still_bags, w=0.9, sfx=sfx((0, "ui_error_2", 0.35)))]),
-    dict(text="¿Qué le quitamos ahora? Comenta: A, B o C.", hl=["comenta"], shots=[
+    dict(text="¿Qué le cambiamos mañana? Comenta: A, B o C.", hl=["mañana", "comenta"], shots=[
         dict(name="voto", draw=s_vote, trans="zoom", sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.05, "ui_pop_1", 0.5),
                                                            (0.15, "ui_pop_2", 0.5), (0.25, "ui_pop_3", 0.5)))]),
 ]
 
 
 def hud_at(t, shots):
-    """GLOW UP 10 -> 25 % when he walks in without the belly; LUNA 5 -> 15 % on the wink."""
+    """DÍA 2. GLOW UP 10 -> 25 % when the abs show up."""
     start = {s["name"]: s["start"] for s in shots}
     glow, g_from, g_t = 10, None, 0.0
-    if t >= start["entra"]:
-        glow, g_from, g_t = 25, 10, (t - start["entra"]) / 1.0
-    love = 5
-    if t >= start["guino"] + 0.2:
-        love = 15
-    return dict(ep=EP, glow=glow, love=love, glow_from=g_from, glow_t=g_t)
+    if t >= start["cuadritos"]:
+        glow, g_from, g_t = 25, 10, (t - start["cuadritos"]) / 1.0
+    return dict(ep=2, glow=glow, love=5, glow_from=g_from, glow_t=g_t, label="DÍA")
 
 
 def music_sections(shots):
     st = {s["name"]: s["start"] for s in shots}
-    return [(0, "hype"), (st["dolio"], "sad"), (st["dia5"], "build"), (st["entra"], "drop"),
-            (st["falta1"], "calm"), (st["voto"], "hype")]
+    return [(0, "hype"), (st["dolio"], "sad"), (st["entrena"], "build"), (st["medianoche"], "stop"),
+            (st["cuadritos"], "drop"), (st["falta1"], "calm"), (st["voto"], "hype")]

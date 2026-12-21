@@ -1,6 +1,6 @@
 # GLOW UP (2D cartoon series)
 
-Tito, el chico más feo del pueblo, quiere conquistar a Luna. En cada episodio cambia UNA cosa,
+Tito, el chico más feo del pueblo, quiere conquistar a Luna. Cada short es UN DÍA: cambia UNA cosa,
 y la gente decide en los comentarios qué cambia en el siguiente.
 
     python glowup2d/make.py ep1              -> glowup2d/out/ep1/ep1.mp4 (1080x1920)
@@ -22,7 +22,7 @@ Voice: Kokoro (free, offline), Spanish voice em_alex (change with --voice em_san
 | ep | what changed | GLOW UP | LUNA |
 |---|---|---|---|
 | 1 | se bañó (adiós suciedad y moscas) | 10% | 5% |
-| 2 | gimnasio: adiós panza (rival: Bruno) | 25% | 15% |
+| 2 | un día de gimnasio: adiós panza, salen cuadritos (rival: Bruno) | 25% | 5% |
 
 ## Quality layer (episode 2 on)
 60 fps, cel shading and floor shadows, blurred backgrounds in close-ups, keyword zoom punches, whip/zoom/drop
