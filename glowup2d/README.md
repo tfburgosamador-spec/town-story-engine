@@ -13,8 +13,8 @@ Voice: Kokoro (free, offline), Spanish voice em_alex (change with --voice em_san
 | file | what |
 |---|---|
 | `gfx.py` | shapes, captions, stickers, the top counters (EPISODIO / GLOW UP / LUNA) |
-| `chars.py` | Tito (every ugly feature can be turned off: pimples, unibrow, bags, chin, belly, dirty...) and Luna |
-| `scenes.py` | places: bedroom, street, school hallway, bathroom, sunset, sunburst |
+| `chars.py` | Tito (every ugly feature can be turned off; outfits shirt / gym / party), Luna, Bruno, gym props |
+| `scenes.py` | places: bedroom, street, hallway, bathroom, sunset, gym, party, night kitchen; calendar, scale, pizza |
 | `episodes/ep1.py` | the story: sentences, shots, sounds, counters |
 | `make.py` | voice, captions, sound mix, music, video |
 
@@ -22,3 +22,9 @@ Voice: Kokoro (free, offline), Spanish voice em_alex (change with --voice em_san
 | ep | what changed | GLOW UP | LUNA |
 |---|---|---|---|
 | 1 | se bañó (adiós suciedad y moscas) | 10% | 5% |
+| 2 | gimnasio: adiós panza (rival: Bruno) | 25% | 15% |
+
+## Quality layer (episode 2 on)
+60 fps, cel shading and floor shadows, blurred backgrounds in close-ups, keyword zoom punches, whip/zoom/drop
+transitions, sectioned music (hype / sad / build / drop / calm) that ducks under the voice, loudness -14 LUFS,
+captions snapped to the pauses in the voice. Episode files can set SPEED, GAP, MUSIC_GAIN, VIGNETTE, music_sections().

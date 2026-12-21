@@ -6,7 +6,7 @@ Each sentence has 1-3 shots; a shot is a draw(ctx, lt, d, t) function (lt = seco
 import math
 
 from chars import UGLY, bubbles, fly, fly_swarm, luna, stink, stink_cloud, tito
-from gfx import (INK, W, H, back, circle, clamp, draw_text, ease_in_out, ease_out, ellipse, fs, heart, line, rrect,
+from gfx import (screen, INK, W, H, back, circle, clamp, draw_text, ease_in_out, ease_out, ellipse, fs, heart, line, rrect,
                  sparkles, spring, src, sticker, star, wob)
 from scenes import FLOOR, bathroom, bathtub_front, bedroom, burst, hallway, hearts_rain, street, sunset
 
@@ -162,8 +162,7 @@ def s_title(ctx, lt, d, t):
     face_cam(ctx, lt, d, 1.35, dy=180)
     tito(ctx, 540, FLOOR, 1.0, t, expr="meh")
     fly_swarm(ctx, 540, FLOOR - 560, 4, t, r=320, s=1.7)
-    ctx.identity_matrix() if False else None
-
+    
 
 def s_title_over(ctx, lt, d, t):
     s_title(ctx, lt, d, t)
@@ -191,7 +190,7 @@ def s_bags(ctx, lt, d, t):
     bedroom(ctx, t)
     face_cam(ctx, lt, d, 3.2, dy=-10)
     tito(ctx, 540, FLOOR, 1.0, t, expr="meh", look_at=(0.6, 0))
-    ctx.identity_matrix()
+    screen(ctx)
     ctx.rectangle(0, 0, W, H)
     src(ctx, "#3fd0ff", 0.12 + 0.05 * math.sin(t * 9))
     ctx.fill()
@@ -216,7 +215,7 @@ def s_belly(ctx, lt, d, t):
     cam(ctx, lt, d, 540, FLOOR - 250, 2.2)
     jig = math.sin(lt * 18) * math.exp(-lt * 2.5)
     tito(ctx, 540, FLOOR, 1.0, t, expr="meh", look=dict(belly=1.0 + 0.18 * jig))
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "GORDITO", 540, 560, lt, "#ff8a3d", fg="#ffffff", size=120, rot=0.06, delay=0.1)
 
 
@@ -335,7 +334,7 @@ def s_promise_face(ctx, lt, d, t):
     shake(ctx, lt, 10)
     face_cam(ctx, lt, d, 2.2, dy=20)
     tito(ctx, 540, FLOOR, 1.0, t, expr="determined", pose="fist")
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "¡VOY A CONQUISTARLA!", 540, 470, lt, "#ffd23f", size=86, rot=-0.05)
 
 
@@ -353,7 +352,7 @@ def s_you(ctx, lt, d, t):
     rrect(ctx, -12, -80, 26, 60, 12)
     fs(ctx, "#f2b98c", 6)
     ctx.restore()
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "TÚ DECIDES", 540, 470, lt, "#ffffff", size=120, rot=0.05, delay=0.1)
 
 
@@ -363,7 +362,7 @@ def s_step1(ctx, lt, d, t):
     tito(ctx, 440, FLOOR, 1.0, t, expr="grin", pose="soap", extra={"soap": True})
     bathtub_front(ctx, t)
     fly_swarm(ctx, 440, FLOOR - 560, 4, t, r=300, s=1.6)
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "PASO 1: BAÑARSE", 540, 480, lt, "#7CE35B", size=104, rot=-0.06)
 
 
@@ -375,7 +374,7 @@ def s_soap(ctx, lt, d, t):
     bathtub_front(ctx, t, water_dark=0.2)
     bubbles(ctx, t, (0, 500, W, 1500), 34)
     clock(ctx, 840, 620, 110, t, speed=14)
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "1 HORA", 820, 830, lt, "#57c7ff", size=80, rot=0.08)
 
 
@@ -414,7 +413,7 @@ def s_next_day(ctx, lt, d, t):
     lx = 1250 - 1000 * (lt / d)
     tito(ctx, 330, FLOOR + 80, 0.82, t, look=CLEAN, expr="shock", look_at=(1, 0))
     luna(ctx, lx, FLOOR + 80, 0.92, t, expr="smile", pose="walk", look_at=(-1, 0))
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "AL OTRO DÍA", 540, 470, lt, "#ffd23f", size=96, rot=0.04)
 
 
@@ -521,7 +520,7 @@ def s_next(ctx, lt, d, t):
     burst(ctx, t, "#ffe066", "#ffc23d", spin=0.5)
     face_cam(ctx, lt, d, 1.3, dy=400)
     tito(ctx, 540, FLOOR, 1.0, t, look=CLEAN, expr="grin", pose="point")
-    ctx.identity_matrix()
+    screen(ctx)
     sticker(ctx, "¿A, B o C?", 540, 390, lt, "#ffffff", size=130, rot=-0.05)
     comment_icon(ctx, 860, 1720, 0.9, lt)
 

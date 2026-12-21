@@ -311,24 +311,230 @@ def hud(ctx, ep, glow, love, t, glow_from=None, glow_t=0.0):
         x += w + 22
 
 
+CAPTION_COLORS = ["#ffd23f", "#7CE35B", "#57c7ff", "#ff6f9c"]
+
+
 def captions(ctx, chunks, t, y=1500):
-    """chunks: [(start, end, [(word, highlight), ...])]. Big bold words that pop in."""
-    for st, en, words in chunks:
+    """chunks: [(start, end, [(word, highlight), ...])]. Big bold words that pop in; keywords are bigger and
+    coloured (the colour rotates so it never gets boring)."""
+    for ci, (st, en, words) in enumerate(chunks):
         if not (st <= t < en):
             continue
-        k = back((t - st) / 0.16, 2.4)
-        size = 150
-        parts = [(w, hl) for w, hl in words]
-        widths = [text_width(w, size, 14) for w, _ in parts]
-        gap = 26
+        lt = t - st
+        k = back(lt / 0.14, 2.6)
+        base = 150
+        parts = []
+        hl_n = sum(1 for c in chunks[:ci] for _, h in c[2] if h)
+        for w, hl in words:
+            size = int(base * 1.16) if hl else base
+            col = CAPTION_COLORS[hl_n % len(CAPTION_COLORS)] if hl else "#ffffff"
+            if hl:
+                hl_n += 1
+            parts.append((w, size, col, hl))
+        widths = [text_width(w, sz, 14) for w, sz, _, _ in parts]
+        gap = 24
         total = sum(widths) + gap * (len(parts) - 1)
-        scale = min(1.0, 980 / total)
+        scale = min(1.0, 990 / total)
+        tilt = (-0.035 if ci % 2 else 0.03) * (1 - clamp(lt / 0.2)) + (-0.012 if ci % 2 else 0.012)
         ctx.save()
         ctx.translate(W / 2, y)
-        ctx.scale(scale * (0.7 + 0.3 * k), scale * (0.7 + 0.3 * k))
+        ctx.rotate(tilt)
+        sk = scale * (0.6 + 0.4 * k)
+        ctx.scale(sk, sk)
         x = -total / 2
-        for (w, hl), ww in zip(parts, widths):
-            draw_text(ctx, w, x + ww / 2, 0, size, "#ffd23f" if hl else "#ffffff", 14, shadow=10)
+        for (w, sz, col, hl), ww in zip(parts, widths):
+            wy = -6 if hl else 0
+            draw_text(ctx, w, x + ww / 2, wy, sz, col, 14, shadow=11)
             x += ww + gap
         ctx.restore()
         return
+
+
+# ---------------------------------------------------------------- quality layer (shading, light, FX)
+
+def shade(ctx, path_fn, color, dx=-0.12, dy=-0.10, size=(1, 1), alpha=0.28):
+    """Cel shading: darken the part of a shape the light (top-left) does not reach.
+
+    path_fn() must build the shape's path. The shadow is the shape minus a copy moved toward the light.
+    size = rough (w, h) of the shape so the shift scales with it.
+    """
+    ctx.save()
+    path_fn()
+    ctx.clip()
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.rectangle(-5000, -5000, 10000, 10000)
+    ctx.save()
+    ctx.translate(dx * size[0], dy * size[1])
+    path_fn()
+    ctx.restore()
+    src(ctx, color, alpha)
+    ctx.fill()
+    ctx.restore()
+
+
+def rim(ctx, path_fn, size=(1, 1), alpha=0.35, color="#ffffff"):
+    """A thin light edge on the lit (top-left) side."""
+    ctx.save()
+    path_fn()
+    ctx.clip()
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.rectangle(-5000, -5000, 10000, 10000)
+    ctx.save()
+    ctx.translate(0.05 * size[0], 0.05 * size[1])
+    path_fn()
+    ctx.restore()
+    src(ctx, color, alpha)
+    ctx.fill()
+    ctx.restore()
+
+
+def ground_shadow(ctx, x, y, w, lift=0.0):
+    """Soft oval shadow on the floor; it shrinks as the character jumps (lift in px)."""
+    k = 1.0 / (1.0 + max(0.0, lift) / 260.0)
+    g = cairo.RadialGradient(x, y, 0, x, y, w * k)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.32 * k)
+    g.add_color_stop_rgba(0.7, 0, 0, 0, 0.18 * k)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(1, 0.22)
+    ctx.translate(-x, -y)
+    ctx.arc(x, y, w * k, 0, 2 * math.pi)
+    ctx.set_source(g)
+    ctx.fill()
+    ctx.restore()
+
+
+def vignette(ctx, strength=0.32, warm=0.04):
+    g = cairo.RadialGradient(W / 2, H * 0.46, W * 0.35, W / 2, H * 0.5, H * 0.72)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0)
+    g.add_color_stop_rgba(1, 0.05, 0.02, 0.08, strength)
+    ctx.rectangle(0, 0, W, H)
+    ctx.set_source(g)
+    ctx.fill()
+    if warm:
+        ctx.rectangle(0, 0, W, H)
+        ctx.set_source_rgba(1.0, 0.75, 0.45, warm)
+        ctx.fill()
+
+
+def speed_lines(ctx, t, cx=W / 2, cy=H / 2, n=40, alpha=0.55, color="#ffffff", inner=380, seed=3):
+    """Manga-style radial speed lines (for impacts and big reveals)."""
+    import random
+    rnd = random.Random(seed + int(t * 24))
+    for i in range(n):
+        a = rnd.uniform(0, 2 * math.pi)
+        r0 = inner + rnd.uniform(0, 260)
+        w = rnd.uniform(4, 16)
+        ctx.move_to(cx + math.cos(a) * r0, cy + math.sin(a) * r0)
+        ctx.line_to(cx + math.cos(a + 0.012) * 2200, cy + math.sin(a + 0.012) * 2200)
+        ctx.line_to(cx + math.cos(a - 0.012) * 2200, cy + math.sin(a - 0.012) * 2200)
+        ctx.close_path()
+        src(ctx, color, alpha * rnd.uniform(0.5, 1))
+        ctx.fill()
+        _ = w
+
+
+def hstreaks(ctx, t, alpha=0.5, n=18, color="#ffffff", direction=1, seed=5):
+    """Horizontal motion streaks (whip transitions, running)."""
+    import random
+    rnd = random.Random(seed + int(t * 30))
+    for i in range(n):
+        y = rnd.uniform(0, H)
+        ln = rnd.uniform(200, 700)
+        x = rnd.uniform(-200, W)
+        rrect(ctx, x, y, ln, rnd.uniform(4, 14), 6)
+        src(ctx, color, alpha * rnd.uniform(0.4, 1))
+        ctx.fill()
+
+
+def impact_star(ctx, x, y, r, lt, color="#ffd23f", spikes=12):
+    k = back(lt / 0.15, 2.5)
+    if k <= 0 or lt > 0.45:
+        return
+    a = 1 - clamp((lt - 0.25) / 0.2)
+    pts = []
+    for i in range(spikes * 2):
+        ang = i * math.pi / spikes + 0.2
+        rr = r * k * (1 if i % 2 == 0 else 0.55)
+        pts.append((x + rr * math.cos(ang), y + rr * math.sin(ang)))
+    poly(ctx, pts)
+    src(ctx, color, a)
+    ctx.fill_preserve()
+    src(ctx, INK, a)
+    ctx.set_line_width(7)
+    ctx.stroke()
+
+
+def sweat(ctx, x, y, t, n=4, spread=150, s=1.0):
+    """Sweat drops flying off a head."""
+    for i in range(n):
+        u = (t * 1.6 + i / n) % 1
+        side = -1 if i % 2 else 1
+        dx = side * (spread * 0.5 + u * spread)
+        dy = -40 - 120 * u + 260 * u * u
+        a = 1 - u
+        ctx.save()
+        ctx.translate(x + dx * s, y + dy * s)
+        ctx.rotate(side * 0.6)
+        ctx.scale(s, s)
+        ctx.move_to(0, -24)
+        ctx.curve_to(16, 0, 14, 18, 0, 18)
+        ctx.curve_to(-14, 18, -16, 0, 0, -24)
+        src(ctx, "#8fd8ff", a)
+        ctx.fill_preserve()
+        src(ctx, INK, a)
+        ctx.set_line_width(4)
+        ctx.stroke()
+        ctx.restore()
+
+
+def dust(ctx, x, y, lt, n=9, spread=260, size=46):
+    k = clamp(lt / 0.45)
+    if k >= 1:
+        return
+    for i in range(n):
+        a = math.pi + i * math.pi / (n - 1)
+        circle(ctx, x + math.cos(a) * spread * k, y + math.sin(a) * 60 * k - 10, size * (1 - k) + 4)
+        src(ctx, "#ffffff", 0.85 * (1 - k))
+        ctx.fill()
+
+
+_BLUR = {}
+
+
+def blurred(key, draw_fn, radius=14, scale=0.5):
+    """Draw a background once, blur it (depth of field) and keep it. Returns a cairo surface (full size)."""
+    if key in _BLUR:
+        return _BLUR[key]
+    from PIL import ImageFilter
+    w, h = int(W * scale), int(H * scale)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    c = cairo.Context(s)
+    c.scale(scale, scale)
+    draw_fn(c)
+    s.flush()
+    a = np.ndarray((h, s.get_stride() // 4, 4), np.uint8, buffer=s.get_data())[:, :w, :]
+    im = Image.fromarray(a[..., [2, 1, 0, 3]].copy(), "RGBA").filter(ImageFilter.GaussianBlur(radius * scale))
+    im = im.resize((W, H), Image.BILINEAR)
+    _BLUR[key] = pil_to_cairo(im)
+    return _BLUR[key]
+
+
+def paint_blurred(ctx, key, draw_fn, radius=14, dim=0.0):
+    ctx.save()
+    ctx.set_source_surface(blurred(key, draw_fn, radius), 0, 0)
+    ctx.paint()
+    if dim:
+        ctx.rectangle(0, 0, W, H)
+        ctx.set_source_rgba(0, 0, 0, dim)
+        ctx.fill()
+    ctx.restore()
+
+
+BASE = [cairo.Matrix()]
+
+
+def screen(ctx):
+    """Go back to screen coordinates (keeps the frame's own scale, punch and transition moves)."""
+    ctx.set_matrix(BASE[0])
