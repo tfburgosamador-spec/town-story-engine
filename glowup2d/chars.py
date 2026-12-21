@@ -597,6 +597,35 @@ def mouth(ctx, t, L, expr):
         teeth(ctx, -62, my - 14, 124, 22, L)
         ctx.restore()
         return
+    if expr in ("smile", "aah"):
+        wide = 92 if expr == "smile" else 70
+        top = my - 22
+        bot = my + (40 if expr == "smile" else 78)
+        def path():
+            ctx.move_to(-wide, top)
+            ctx.curve_to(-wide * 0.5, top - 8, wide * 0.5, top - 8, wide, top)
+            ctx.curve_to(wide * 0.8, bot, -wide * 0.8, bot, -wide, top)
+            ctx.close_path()
+        path()
+        fs(ctx, "#5a1a22", 6)
+        ctx.save()
+        path()
+        ctx.clip()
+        ellipse(ctx, 0, bot - 8, wide * 0.5, 22)
+        src(ctx, "#e0606a")
+        ctx.fill()
+        ctx.rectangle(-wide, top - 20, wide * 2, 26)
+        src(ctx, "#f08a9a")
+        ctx.fill()
+        uh = 34 if expr == "smile" else 30
+        teeth(ctx, -wide * 0.82, top + 4, wide * 1.64, uh, L)
+        teeth(ctx, -wide * 0.62, bot - 4, wide * 1.24, uh * 0.7, L, lower=True)
+        ctx.restore()
+        path()
+        src(ctx, INK)
+        ctx.set_line_width(6)
+        ctx.stroke()
+        return
     if expr in ("shock", "sneeze"):
         ellipse(ctx, 0, my + 6, 30, 38 + 3 * math.sin(t * 12))
         fs(ctx, "#5a1a22", 6)
@@ -638,16 +667,79 @@ def mouth(ctx, t, L, expr):
         ctx.fill()
 
 
-def teeth(ctx, x, y, w, h, L):
-    n = 5
-    tw = w / n
-    bad = L["teeth"]
-    for i in range(n):
-        c = mix("#ffffff", "#e8d36a", bad * (0.6 + 0.4 * ((i * 37) % 3) / 2))
-        if bad > 0.5 and i == 3:
-            c = "#7a5a3a"
-        ctx.rectangle(x + i * tw, y, tw, h)
-        fs(ctx, c, 3)
+def tooth_color(L, i):
+    bad, green = L["teeth"], L.get("green", 0.0)
+    c = mix("#ffffff", "#e8d36a", bad * (0.6 + 0.4 * ((i * 37) % 3) / 2))
+    c = mix(c, "#8fbf3a", green * (0.75 + 0.25 * ((i * 53) % 3) / 2))
+    if bad > 0.5 and green < 0.5 and i == 3:
+        c = "#7a5a3a"
+    if green > 0.5 and i == 2:
+        c = "#4f7a22"
+    return c
+
+
+def _tooth(ctx, cx, top, tw, th, rot, lower=False):
+    """One tooth: flat at the gum, rounded at the biting edge."""
+    ctx.save()
+    ctx.translate(cx, top)
+    ctx.rotate(rot)
+    if lower:
+        ctx.scale(1, -1)
+    r = tw * 0.38
+    ctx.move_to(-tw / 2, -6)
+    ctx.line_to(-tw / 2, th - r)
+    ctx.curve_to(-tw / 2, th, -tw / 2 + r * 0.3, th, -tw / 2 + r, th)
+    ctx.line_to(tw / 2 - r, th)
+    ctx.curve_to(tw / 2 - r * 0.3, th, tw / 2, th, tw / 2, th - r)
+    ctx.line_to(tw / 2, -6)
+    ctx.close_path()
+    ctx.restore()
+
+
+def teeth(ctx, x, y, w, h, L, lower=False, n=6):
+    """A row of teeth from (x, y) w wide, h tall. L['teeth'] yellow, L['green'] green, both = crooked;
+    low values = straight, even, white teeth with a shine. L['braces'] adds brackets and a wire."""
+    crook = max(L["teeth"], L.get("green", 0.0))
+    # widths: big front teeth, smaller to the sides
+    ws = [0.8, 1.0, 1.35, 1.35, 1.0, 0.8][:n] if n == 6 else [1.0] * n
+    tot = sum(ws)
+    cx = x
+    for i, k in enumerate(ws):
+        tw = w * k / tot
+        jit = ((i * 7919) % 5 - 2) / 2.0
+        rot = crook * 0.16 * jit
+        dy = crook * h * 0.18 * ((i * 31) % 3 - 1)
+        th = h * (1.0 if 1 < i < 4 else 0.86) * (1 - crook * 0.12 * ((i * 13) % 2))
+        gap = crook * tw * 0.12
+        _tooth(ctx, cx + tw / 2, y + (dy if not lower else -dy), tw - gap - 1, th, rot, lower)
+        fs(ctx, tooth_color(L, i), 3)
+        if crook < 0.5:  # soft shade at the biting edge gives each tooth its shape
+            ctx.save()
+            _tooth(ctx, cx + tw / 2, y + (dy if not lower else -dy), tw - gap - 1, th, rot, lower)
+            ctx.clip()
+            ctx.rectangle(cx, y + (th * 0.62 if not lower else -th), tw, th * 0.4)
+            src(ctx, "#cfd9e6", 0.7 * (1 - crook * 2))
+            ctx.fill()
+            ctx.rectangle(cx + tw * 0.72, y - th, tw * 0.3, th * 2)
+            src(ctx, "#dfe6ee", 0.6 * (1 - crook * 2))
+            ctx.fill()
+            ctx.restore()
+        if L.get("green", 0) > 0.4:  # plaque blotches
+            for j in range(2):
+                circle(ctx, cx + tw * (0.3 + 0.4 * j), y + (th * 0.6 if not lower else -th * 0.6), tw * 0.13)
+                src(ctx, "#3f6a1a", 0.8 * L["green"])
+                ctx.fill()
+        if crook < 0.35 and not lower and 1 < i < 4:  # shine
+            line(ctx, [(cx + tw * 0.3, y + th * 0.15), (cx + tw * 0.3, y + th * 0.5)], tw * 0.14, "#bfe3ff",
+                 0.9 * (1 - crook / 0.35))
+        if L.get("braces"):
+            yy = y + (th * 0.5 if not lower else -th * 0.5)
+            rrect(ctx, cx + tw / 2 - tw * 0.22, yy - tw * 0.2, tw * 0.44, tw * 0.4, 3)
+            fs(ctx, "#c9d3dc", 2.5)
+        cx += tw
+    if L.get("braces"):
+        yy = y + (h * 0.5 if not lower else -h * 0.5)
+        line(ctx, [(x + 2, yy), (x + w - 2, yy)], 3.5, "#8a96a3")
 
 
 # ---------------------------------------------------------------- Luna
@@ -1088,8 +1180,9 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
         ctx.move_to(-46, 70)
         ctx.curve_to(-20, 96, 24, 92, 50, 62)
         ctx.curve_to(20, 80, -20, 82, -46, 70)
-        fs(ctx, "#ffffff", 5)
-        star(ctx, 30, 70, 14 + 4 * math.sin(t * 8))
+        fs(ctx, "#ffffff" if not extra.get("yellow_teeth") else "#e8d36a", 5)
+        if not extra.get("yellow_teeth"):
+            star(ctx, 30, 70, 14 + 4 * math.sin(t * 8))
         src(ctx, "#ffffff")
         ctx.fill()
     ctx.restore()

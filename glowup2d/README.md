@@ -24,6 +24,7 @@ Voice: Kokoro (free, offline), Spanish voice em_alex (change with --voice em_san
 | 1 | se bañó (adiós suciedad y moscas) | 10% | 5% |
 | 2 | un día de gimnasio: adiós panza, salen cuadritos (rival: Bruno) | 25% | 5% |
 | 3 | granos: pasta de dientes, hielo, rutina; el grano jefe sale volando a la frente de Bruno (narrador más lento) | 40% | 12% |
+| 4 | dientes: de verdes a sonrisa perfecta (limpieza, frenillos, blanqueamiento); Luna bota los libros (aún más lento) | 55% | 22% |
 
 ## Quality layer (episode 2 on)
 60 fps, cel shading and floor shadows, blurred backgrounds in close-ups, keyword zoom punches, whip/zoom/drop
