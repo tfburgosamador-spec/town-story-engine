@@ -213,6 +213,88 @@ for aname, rig in rigs.items():
         BELLY[aname] = shell
         rig["collection"].objects.link(shell) if shell.name not in rig["collection"].objects else None
 
+# stink kit (baked "stink"): wavy green stink lines rising off the body and flies buzzing round the head
+STINK = {}
+
+
+def _stink_kit(aname, rig):
+    import bmesh
+    import random as _r
+    rng = _r.Random(sum(map(ord, aname)) * 104729)
+    me = bpy.data.meshes.new("stink_puff")
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=1.0)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    root = rig["root"]
+    m_line = bsets.mat("stink_line", "#A6D84A", 1.0, emit=0.5)
+    m_line2 = bsets.mat("stink_line2", "#7FB536", 1.0, emit=0.4)
+    for m_, a_ in ((m_line, 0.32), (m_line2, 0.26)):                  # soft see-through smoke
+        bsdf = m_.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Alpha"].default_value = a_
+        try:
+            m_.surface_render_method = "BLENDED"
+        except AttributeError:
+            m_.blend_method = "BLEND"
+    m_fly = bsets.mat("fly_body", "#141414", 0.35)
+    m_wing = bsets.mat("fly_wing", "#E8F2FF", 0.2, emit=0.5)
+    def obj(nm, mat_, sc):
+        o = bpy.data.objects.new(nm, me.copy())
+        o.data.materials.append(mat_)
+        scene.collection.objects.link(o)
+        o.parent = root
+        o.scale = sc
+        rig["collection"].objects.link(o) if o.name not in rig["collection"].objects else None
+        return o
+    lines = []
+    for k, deg in enumerate((-5, 185, 230, 310)):          # sides and back only: never over the face (+y = front)
+        ang = math.radians(deg)
+        puffs = [obj("stink_%s_%d_%d" % (aname, k, j), m_line if j % 2 == 0 else m_line2, (0.3, 0.3, 0.3)) for j in range(12)]
+        lines.append((ang, rng.uniform(0, 1), puffs))
+    flies = []
+    for k in range(5):
+        body = obj("fly_%s_%d" % (aname, k), m_fly, (0.07, 0.095, 0.06))
+        wings = [obj("flyw_%s_%d_%d" % (aname, k, w), m_wing, (0.1, 0.04, 0.012)) for w in (0, 1)]
+        flies.append((body, wings, rng.uniform(1.9, 2.6), rng.uniform(4.0, 6.5) * rng.choice((-1, 1)),
+                      rng.uniform(0, 6.28), rng.uniform(3.6, 5.6)))
+    STINK[aname] = (lines, flies)
+
+
+def _stink_update(aname, st, vis, t):
+    lines, flies = STINK[aname]
+    on = vis and bool(st.get("stink"))
+    g = st.get("girth", 0.0)
+    for ang, ph, puffs in lines:
+        r = 1.3 + 0.9 * g
+        for j, o in enumerate(puffs):
+            u = ((t * 0.55 + ph + j / len(puffs)) % 1.0)        # 0 at the body -> 1 at the top, then again
+            h = 1.2 + 4.2 * u
+            wav = 0.35 * math.sin(u * 9.0 + ph * 6)
+            a2 = ang + 0.25 * math.sin(u * 4 + ph)
+            o.location = ((r + wav * 0.4) * math.cos(a2), (r + wav * 0.4) * math.sin(a2) + wav, h)
+            sc = 0.55 * math.sin(math.pi * u) ** 0.7 + 0.05
+            o.scale = (sc, sc, sc * 1.2)
+            o.hide_render = not on
+    for body, wings, rad, sp, ph, hz in flies:
+        a = ph + sp * t * 0.6
+        x, y = rad * math.cos(a) + 0.25 * math.sin(t * 11 + ph), rad * math.sin(a)
+        z = hz + 0.35 * math.sin(t * 7 + ph * 3)
+        body.location = (x, y, z)
+        body.rotation_euler = (0, 0, a + (math.pi / 2 if sp > 0 else -math.pi / 2))
+        body.hide_render = not on
+        flap = 0.15 + 0.85 * abs(math.sin(t * 60 + ph))
+        for w, s_ in zip(wings, (1, -1)):
+            w.location = (x + s_ * 0.08 * math.cos(a), y + s_ * 0.08 * math.sin(a), z + 0.06)
+            w.rotation_euler = (0, s_ * 0.5 * flap, a)
+            w.hide_render = not on
+
+
+for aname, rig in rigs.items():
+    if any(fr["actors"].get(aname, {}).get("stink") for fr in frames[:: max(1, len(frames) // 40)] + frames[-1:]):
+        _stink_kit(aname, rig)
+
 # cooties bug kit (baked "bug" 0..3): green spots climb the body (0-1), antennae pop out (2), wings flap (3)
 BUGS = {}
 
@@ -636,6 +718,8 @@ def _apply_frame(scn, *_):
                 root.scale = (rad, rad, 1.0)
         if name in BUGS:
             _bug_update(name, st, vis, t_now)
+        if name in STINK:
+            _stink_update(name, st, vis, t_now)
         if name in BELLY:
             g = st.get("girth", 0.0)
             BELLY[name].hide_render = (not vis) or g < 0.03

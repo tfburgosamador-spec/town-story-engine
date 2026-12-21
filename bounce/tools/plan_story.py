@@ -470,6 +470,17 @@ def build_beat(plan, i):
             _sink_layer(actors[name])
             if BELLY:
                 girth_to(actors[name], 0.0, pl[3] / GIRTH_AT, 0.0)
+    for name, a in actors.items():                      # avatar.json "girth" (a built-in belly), "stink" (flies)
+        ap = os.path.join(os.path.dirname(B), "assets", "avatars_classic", cast.get(name, name), "avatar.json")
+        if os.path.exists(ap):
+            info = json.load(open(ap))
+            g = (b.get("girth") or {}).get(name, plan.p.get("girth", {}).get(name, info.get("girth", 0.0)))
+            if g and not getattr(a, "girth_keys", None):
+                girth_to(a, 0.0, g, 0.0)
+            elif g:
+                a.girth_keys = [(t, max(v, g), d) for (t, v, d) in a.girth_keys]
+            if info.get("stink") and name not in (b.get("no_stink") or []):
+                a.stink = True
     for name, st in (b.get("bugs") or {}).items():      # "bugs": {"lily": 2} = starts the beat at that bug stage
         if name in actors:
             actors[name].bug_start = float(st)

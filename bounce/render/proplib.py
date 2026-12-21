@@ -697,3 +697,27 @@ def build(name, parent=None):
     if parent is not None:
         k.root.parent = parent
     return k.root
+
+
+def calendar(k):
+    """A big wall calendar on a stand: red top, "32" in giant digits, DAYS bar, crossed-out boxes."""
+    k.box((0.25, 0.25, 4.6), (-1.6, -0.3, 2.3), "#6b4423", bevel=0.04)
+    k.box((0.25, 0.25, 4.6), (1.6, -0.3, 2.3), "#6b4423", bevel=0.04)
+    k.box((3.6, 0.15, 3.4), (0, -0.12, 3.0), "#fdfdf8", bevel=0.05)
+    k.box((3.6, 0.2, 0.7), (0, -0.08, 4.45), "#dc2626", bevel=0.05)
+    for x in (-1.2, -0.4, 0.4, 1.2):
+        k.cyl(0.09, 0.4, (x, 0.0, 4.85), "#9ca3af")
+    seg = {"3": "abgcd", "2": "abged"}
+    def digit(ch, cx, cz, w=0.75, h=1.5, t=0.2):
+        P = {"a": ((w, t), (cx, cz + h / 2)), "g": ((w, t), (cx, cz)), "d": ((w, t), (cx, cz - h / 2)),
+             "b": ((t, h / 2), (cx - w / 2, cz + h / 4)), "c": ((t, h / 2), (cx - w / 2, cz - h / 4)),
+             "e": ((t, h / 2), (cx + w / 2, cz - h / 4)), "f": ((t, h / 2), (cx + w / 2, cz + h / 4))}
+        for s_ in seg[ch]:
+            (sx, sz), (x, z) = P[s_]
+            k.box((sx, 0.06, sz), (x, 0.0, z), "#111827", bevel=0.0)
+    digit("3", 0.55, 3.15)                   # the prop's front looks along -x mirrored: build right-to-left
+    digit("2", -0.55, 3.15)
+    k.box((2.6, 0.06, 0.3), (0, 0.0, 1.85), "#dc2626", bevel=0.0)
+
+
+BUILDERS["calendar"] = calendar

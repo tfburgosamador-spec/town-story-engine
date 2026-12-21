@@ -439,7 +439,82 @@ def scarred_paint(part, x, y, z, nx, ny, nz, out):
 scarred_paint.overlay = True
 
 
+def robert_paint(part, x, y, z, nx, ny, nz, out):
+    """Robert, day 0: a stained mustard tee two sizes too small (belly sticking out under it, sweat patches),
+    ugly green plaid shorts, hairy legs, odd socks pulled up high and brown sandals."""
+    skin, skin_d = hexc("#E8B896"), hexc("#C9946E")
+    tee, tee_d, sweat = hexc("#D8B13C"), hexc("#B8932A"), hexc("#9E7B1E")
+    stains = [hexc("#8A3A1E"), hexc("#7A5A1E"), hexc("#6E4A2A"), hexc("#A0521E")]
+    front, side = nz < -0.7, np.abs(nx) > 0.7
+    rng = np.random.default_rng(7 + len(part))
+    def blobs(mask, n, r0, r1):
+        for _ in range(n):
+            cx, cy, r = rng.uniform(-0.8, 0.8), rng.uniform(-0.45, 0.9), rng.uniform(r0, r1)
+            col = stains[rng.integers(len(stains))]
+            m = np.zeros_like(mask)
+            for _k in range(4):                                                    # a splat: overlapping drops
+                ox, oy, rr = cx + rng.uniform(-r, r), cy + rng.uniform(-r, r) * 0.7, r * rng.uniform(0.4, 0.9)
+                m |= np.hypot(x - ox, y - oy) < rr
+            out[mask & m] = col
+    if part == "Torso":
+        out[:] = tee
+        out[np.mod((x + y) * 9, 1.0) < 0.08] = tee_d                                 # crumpled cloth
+        out[(nz < -0.7) & (np.abs(y - 0.92) < 0.06) & (np.abs(x) < 0.35)] = tee_d     # stretched collar
+        out[side & (y > 0.25)] = sweat                                                 # sweat patches
+        blobs(front | (nz > 0.7), 9, 0.07, 0.17)                                     # ketchup, grease, chocolate
+        belly = y < -0.55                                                              # tee too short: belly out
+        out[belly] = skin
+        out[belly & front & (np.hypot(x, y + 0.78) < 0.06)] = skin_d                   # belly button
+        out[np.abs(y + 0.55) < 0.03] = tee_d                                           # hem
+    if part in ("Left Arm", "Right Arm"):
+        out[:] = skin
+        out[y > 0.42] = tee
+        out[(y > 0.42) & (y < 0.5)] = tee_d
+        out[(y > 0.25) & (y < 0.42) & side] = skin_d * 1.02
+        for _ in range(5):                                                             # pimples on the arms
+            cx, cy = rng.uniform(-0.8, 0.8), rng.uniform(-0.6, 0.3)
+            out[np.hypot(x - cx, y - cy) < 0.045] = hexc("#D0574A")
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = skin
+        plaid = y > 0.05                                                               # ugly green plaid shorts
+        out[plaid] = hexc("#6E7F35")
+        out[plaid & (np.mod(x * 4, 1.0) < 0.18)] = hexc("#B5452E")
+        out[plaid & (np.mod(y * 4, 1.0) < 0.18)] = hexc("#B5452E")
+        out[plaid & (np.mod(x * 4, 1.0) < 0.18) & (np.mod(y * 4, 1.0) < 0.18)] = hexc("#5A2A1A")
+        hair = (~plaid) & (y > -0.45) & (np.mod(x * 23 + y * 7, 1.0) < 0.07) & (np.mod(y * 17, 1.0) < 0.5)
+        out[hair] = hexc("#5A3A22")                                                    # hairy legs
+        sock = (y <= -0.45) & (y > -0.82)
+        out[sock] = hexc("#EDEAE0")
+        stripe = hexc("#C8322E") if part == "Left Leg" else hexc("#2E5AC8")         # odd socks
+        out[sock & (np.abs(y + 0.53) < 0.035)] = stripe
+        out[sock & (np.abs(y + 0.62) < 0.035)] = stripe
+        out[sock & (np.mod(x * 3 + y * 5, 1.0) < 0.12)] = hexc("#D8D2BE")              # dirty socks
+        out[y <= -0.82] = hexc("#6B4423")                                              # sandals
+        out[(y <= -0.82) & front & (np.abs(x) < 0.12)] = hexc("#4A2E16")
+    return out
+
+
+def bella_paint(part, x, y, z, nx, ny, nz, out):
+    """OVERLAY on lily: a soft pink dress top with a white collar and a little heart."""
+    front = nz < -0.7
+    blue = (out[:, 2] > out[:, 0] + 25) & (out[:, 2] > 150)                         # lily's blue top -> pink
+    out[blue] = hexc("#F6A9C8")
+    if part == "Torso":
+        out[:] = hexc("#F6A9C8")
+        out[np.mod(x * 10, 1.0) < 0.06] = hexc("#EE93B8")
+        out[front & (np.abs(y - 0.85) < 0.1) & (np.abs(x) < 0.45)] = hexc("#FFFFFF")
+        hx, hy = x - 0.45, y - 0.35
+        out[front & ((hx ** 2 + (hy - 0.6 * np.sqrt(np.abs(hx) + 1e-6) * 0.3) ** 2) < 0.012)] = hexc("#E0245E")
+        out[y < -0.7] = hexc("#FFFFFF")
+    return out
+
+
+bella_paint.overlay = True
+
+
 COSTUMES = {
+    "robert": robert_paint,
+    "bella": bella_paint,
     "thor": thor_paint,
     "jax_hero": quicksilver_paint,
     "mia_hero": spider_paint,
