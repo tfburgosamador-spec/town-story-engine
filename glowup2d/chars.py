@@ -597,6 +597,9 @@ def mouth(ctx, t, L, expr):
         teeth(ctx, -62, my - 14, 124, 22, L)
         ctx.restore()
         return
+    if expr == "smile" and max(L["teeth"], L.get("green", 0.0)) < 0.5:
+        pretty_smile(ctx, my, L)
+        return
     if expr in ("smile", "aah"):
         wide = 92 if expr == "smile" else 70
         top = my - 22
@@ -678,14 +681,14 @@ def tooth_color(L, i):
     return c
 
 
-def _tooth(ctx, cx, top, tw, th, rot, lower=False):
+def _tooth(ctx, cx, top, tw, th, rot, lower=False, rr=0.38):
     """One tooth: flat at the gum, rounded at the biting edge."""
     ctx.save()
     ctx.translate(cx, top)
     ctx.rotate(rot)
     if lower:
         ctx.scale(1, -1)
-    r = tw * 0.38
+    r = min(tw * rr, th * 0.9)
     ctx.move_to(-tw / 2, -6)
     ctx.line_to(-tw / 2, th - r)
     ctx.curve_to(-tw / 2, th, -tw / 2 + r * 0.3, th, -tw / 2 + r, th)
@@ -696,21 +699,101 @@ def _tooth(ctx, cx, top, tw, th, rot, lower=False):
     ctx.restore()
 
 
+SMILES = {
+    # style: mouth width, mouth bottom, corner lift, upper (x half-width, height), lower (half-width, height),
+    #        gap between rows, tooth roundness, teeth per row
+    "a": dict(wide=90, bot=50, lift=0, up=(76, 24), lo=(60, 19), gap=8, rr=0.38, n=8),   # natural, open
+    "b": dict(wide=100, bot=40, lift=0, up=(86, 26), lo=(70, 20), gap=0, rr=0.30, n=10),  # hollywood bite
+    "c": dict(wide=86, bot=50, lift=16, up=(72, 22), lo=(56, 18), gap=6, rr=0.55, n=8),   # sweet, curved
+}
+
+
+def _neat_row(ctx, half, ytop, h, n, lower, lift, rr, L, curve=0.0):
+    ws = [1.0 + 0.08 * (1 - abs((i + 0.5) / n * 2 - 1)) for i in range(n)]  # middle a touch wider
+    tot = sum(ws)
+    x = -half
+    for i, k in enumerate(ws):
+        tw = 2 * half * k / tot
+        cx = x + tw / 2
+        u = cx / half
+        dy = -lift * u * u
+        th = h * (1 - 0.12 * u * u) if not lower else h
+        _tooth(ctx, cx, ytop + dy, tw - 1.5, th, 0.0, lower, rr)
+        fs(ctx, tooth_color(L, i), 3)
+        ctx.save()
+        _tooth(ctx, cx, ytop + dy, tw - 1.5, th, 0.0, lower, rr)
+        ctx.clip()
+        ctx.rectangle(cx - tw / 2, ytop + dy + (th * 0.6 if not lower else -th), tw, th * 0.4)
+        src(ctx, "#d6e0ec", 0.4)
+        ctx.fill()
+        ctx.restore()
+        if not lower and abs(u) < 0.3:
+            line(ctx, [(cx - tw * 0.18, ytop + dy + th * 0.15), (cx - tw * 0.18, ytop + dy + th * 0.5)], tw * 0.14,
+                 "#bfe3ff", 0.9)
+        if L.get("braces"):
+            yy = ytop + dy + (th * 0.5 if not lower else -th * 0.5)
+            rrect(ctx, cx - tw * 0.22, yy - tw * 0.2, tw * 0.44, tw * 0.4, 3)
+            fs(ctx, "#c9d3dc", 2.5)
+        x += tw
+
+
+def pretty_smile(ctx, my, L):
+    """Wide smile with straight upper AND lower teeth, in one of three styles (L['smile_style'])."""
+    S = SMILES[L.get("smile_style", "a")]
+    wide, lift = S["wide"], S["lift"]
+    top, bot = my - 22, my + S["bot"]
+
+    def path():
+        ctx.move_to(-wide, top - lift)
+        ctx.curve_to(-wide * 0.5, top + lift * 0.5, wide * 0.5, top + lift * 0.5, wide, top - lift)
+        ctx.curve_to(wide * 0.8, bot, -wide * 0.8, bot, -wide, top - lift)
+        ctx.close_path()
+    path()
+    fs(ctx, "#5a1a22", 6)
+    ctx.save()
+    path()
+    ctx.clip()
+    ellipse(ctx, 0, bot - 6, wide * 0.45, 18)
+    src(ctx, "#e0606a")
+    ctx.fill()
+    uh, lh = S["up"][1], S["lo"][1]
+    _neat_row(ctx, S["up"][0], top - 2, uh, S["n"], False, lift, S["rr"], L)
+    bite = top - 2 + uh * 0.92 + S["gap"]  # tips of the lower teeth sit in a straight line under the upper ones
+    _neat_row(ctx, S["lo"][0], bite + lh + 30, lh + 30, S["n"], True, lift, S["rr"], L)
+    if L.get("braces"):
+        line(ctx, [(-S["up"][0], top - 2 + uh * 0.5), (S["up"][0], top - 2 + uh * 0.5)], 3.5, "#8a96a3")
+        pass
+    ctx.restore()
+    path()
+    src(ctx, INK)
+    ctx.set_line_width(6)
+    ctx.stroke()
+
+
 def teeth(ctx, x, y, w, h, L, lower=False, n=6):
     """A row of teeth from (x, y) w wide, h tall. L['teeth'] yellow, L['green'] green, both = crooked;
     low values = straight, even, white teeth with a shine. L['braces'] adds brackets and a wire."""
     crook = max(L["teeth"], L.get("green", 0.0))
     # widths: big front teeth, smaller to the sides
-    ws = [0.8, 1.0, 1.35, 1.35, 1.0, 0.8][:n] if n == 6 else [1.0] * n
+    neat = crook < 0.5
+    if neat:  # straight, even row of smaller teeth (front two only a touch wider)
+        ws = [0.9, 0.95, 1.0, 1.08, 1.08, 1.0, 0.95, 0.9]
+    else:
+        ws = [0.8, 1.0, 1.35, 1.35, 1.0, 0.8][:n] if n == 6 else [1.0] * n
     tot = sum(ws)
+    front = (3, 4) if neat else (2, 3)
     cx = x
     for i, k in enumerate(ws):
         tw = w * k / tot
-        jit = ((i * 7919) % 5 - 2) / 2.0
-        rot = crook * 0.16 * jit
-        dy = crook * h * 0.18 * ((i * 31) % 3 - 1)
-        th = h * (1.0 if 1 < i < 4 else 0.86) * (1 - crook * 0.12 * ((i * 13) % 2))
-        gap = crook * tw * 0.12
+        if neat:
+            rot, dy, gap = 0.0, 0.0, 0.0
+            th = h * 0.72 * (0.9 if i in (0, len(ws) - 1) else 1.0)
+        else:
+            jit = ((i * 7919) % 5 - 2) / 2.0
+            rot = crook * 0.16 * jit
+            dy = crook * h * 0.18 * ((i * 31) % 3 - 1)
+            th = h * (1.0 if 1 < i < 4 else 0.86) * (1 - crook * 0.12 * ((i * 13) % 2))
+            gap = crook * tw * 0.12
         _tooth(ctx, cx + tw / 2, y + (dy if not lower else -dy), tw - gap - 1, th, rot, lower)
         fs(ctx, tooth_color(L, i), 3)
         if crook < 0.5:  # soft shade at the biting edge gives each tooth its shape
@@ -729,7 +812,7 @@ def teeth(ctx, x, y, w, h, L, lower=False, n=6):
                 circle(ctx, cx + tw * (0.3 + 0.4 * j), y + (th * 0.6 if not lower else -th * 0.6), tw * 0.13)
                 src(ctx, "#3f6a1a", 0.8 * L["green"])
                 ctx.fill()
-        if crook < 0.35 and not lower and 1 < i < 4:  # shine
+        if crook < 0.35 and not lower and i in front:  # shine
             line(ctx, [(cx + tw * 0.3, y + th * 0.15), (cx + tw * 0.3, y + th * 0.5)], tw * 0.14, "#bfe3ff",
                  0.9 * (1 - crook / 0.35))
         if L.get("braces"):
@@ -1159,6 +1242,16 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
         ctx.fill()
         if expr == "smug":
             line(ctx, [(ex - 24, ey - 6), (ex + 24, ey - 6)], 6)
+    if extra.get("blind"):  # dazzled: squeezed eyes with little tears (drawn over the open eyes)
+        for side in (-1, 1):
+            ex, ey = side * 44, -8
+            ellipse(ctx, ex, ey, 26, 24)
+            src(ctx, BRUNO_SKIN)
+            ctx.fill()
+            line(ctx, [(ex - 20 * side, ey - 10), (ex + 8 * side, ey), (ex - 20 * side, ey + 10)], 6)
+            d = (t * 1.3 + (side > 0) * 0.5) % 1
+            ellipse(ctx, ex + side * 26, ey + 22 + 50 * d, 7, 10)
+            fs(ctx, "#8fd8ff", 3, alpha=1 - d)
     # nose + jaw dimple
     line(ctx, [(0, 10), (-8, 42), (6, 46)], 5)
     line(ctx, [(0, 104), (0, 116)], 4, INK, 0.6)
@@ -1185,6 +1278,13 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
             star(ctx, 30, 70, 14 + 4 * math.sin(t * 8))
         src(ctx, "#ffffff")
         ctx.fill()
+    if extra.get("cover_eyes"):
+        for side in (-1, 1):
+            ex, ey = side * 50, -12
+            ellipse(ctx, ex, ey, 46, 40)
+            fs(ctx, BRUNO_SKIN, 7)
+            for k in range(3):
+                line(ctx, [(ex - 30 + k * 22, ey - 30), (ex - 30 + k * 22, ey - 8)], 4, INK, 0.6)
     ctx.restore()
     ctx.restore()
 
@@ -1201,6 +1301,8 @@ def _bruno_hands(pose, t, extra):
         h[1] = (60, -700)
     elif pose == "hold":
         h[1] = (220, -520)
+    elif pose == "eyes":  # hands up to the face (hand pads drawn over the eyes by extra cover_eyes)
+        h = {-1: (-175 + wob(t, 4, 12), -880), 1: (175 - wob(t, 4, 12), -880)}
     return h
 
 

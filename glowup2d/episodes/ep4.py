@@ -14,7 +14,7 @@ from episodes.ep2 import gym_blur, vote_bars
 from episodes.ep3 import counter_bath, counter_front
 from gfx import (screen, INK, W, H, back, circle, clamp, draw_text, ease_in_out, ease_out, ellipse, fs, heart,
                  impact_star, line, mix, poly, rrect, smooth, sparkles, speed_lines, spring, src, star, sticker)
-from scenes import FLOOR, burst, calendar, hallway, hearts_rain, invitation
+from scenes import FLOOR, burst, calendar, gym, hallway, hearts_rain, invitation
 
 EP = 4
 END_HOLD = 1.6
@@ -420,6 +420,83 @@ def s_bruno_yellow(ctx, lt, d, t):
         sticker(ctx, "¿AMARILLOS?", 760, 330, lt - 0.55 * d, "#ffe066", size=100, rot=0.06)
 
 
+def shine_rays(ctx, x, y, k, t, n=16):
+    """Light rays bursting from (x, y); k 0..1 grows them."""
+    for i in range(n):
+        a = t * 0.6 + i * 2 * math.pi / n
+        w = 0.07 if i % 2 else 0.04
+        ctx.move_to(x, y)
+        ctx.line_to(x + math.cos(a - w) * 2400 * k, y + math.sin(a - w) * 2400 * k)
+        ctx.line_to(x + math.cos(a + w) * 2400 * k, y + math.sin(a + w) * 2400 * k)
+        ctx.close_path()
+        src(ctx, "#fffbe0", 0.55 * k)
+        ctx.fill()
+
+
+def white(ctx, a):
+    if a > 0:
+        ctx.rectangle(0, 0, W, H)
+        src(ctx, "#ffffff", clamp(a))
+        ctx.fill()
+
+
+def s_bruno_comes(ctx, lt, d, t):
+    gym(ctx, t)
+    cam(ctx, lt, d, 560, FLOOR - 480, 1.3, 1.4, kick=0.04)
+    u = ease_out(clamp(lt / (0.7 * d)))
+    tito(ctx, 300, FLOOR, 1.0, t, look=PERFECT, expr="proud", look_at=(1, 0))
+    bruno(ctx, 1150 - 330 * u, FLOOR + 140, 0.95, t * (1.5 if u < 0.98 else 1), expr="laugh" if u > 0.9 else "smug",
+          pose="laugh" if u > 0.9 else "idle", look_at=(-1, 0))
+    screen(ctx)
+    if lt > 0.75 * d:
+        for i in range(2):
+            k = back((lt - 0.75 * d - i * 0.15) / 0.25)
+            if k > 0:
+                draw_text(ctx, "JA", 700 + i * 140, 420 + i * 60, 110, "#ffffff", 12, scale=k, rot=0.12 * (i - 0.5))
+
+
+def s_just_smile(ctx, lt, d, t):
+    gym_blur(ctx, 0.1)
+    on = lt > 0.3 * d
+    face_cam(ctx, lt, d, 2.6, dy=90, z2=2.9, kick=0.03)
+    tito(ctx, 540, FLOOR, 1.0, t, look=PERFECT, expr="smile" if on else "proud")
+    if on:
+        k = clamp((lt - 0.3 * d) / 0.5)
+        star(ctx, MOUTH[0] + 40, MOUTH[1] - 15, 30 * back(k) + 4 * math.sin(t * 9), 0.2)
+        fs(ctx, "#ffffff", 4)
+
+
+def s_flash(ctx, lt, d, t):
+    burst(ctx, t, "#fff3b0", "#ffe066", spin=0.8)
+    k = ease_in_out(clamp(lt / (0.75 * d)))
+    face_cam(ctx, lt, d, 2.4, dy=100, z2=3.4, kick=0)
+    tito(ctx, 540, FLOOR, 1.0, t, look=PERFECT, expr="smile")
+    shine_rays(ctx, MOUTH[0] + 40, MOUTH[1] - 15, k, t)
+    star(ctx, MOUTH[0] + 40, MOUTH[1] - 15, 40 + 260 * k * k, 0.16)
+    fs(ctx, "#ffffff", 5)
+    screen(ctx)
+    white(ctx, (lt - 0.55 * d) / (0.35 * d))
+    if lt < 0.6 * d:
+        sticker(ctx, "¡TING!", 540, 330, lt - 0.1, "#ffffff", size=130, rot=-0.06)
+
+
+def s_blind(ctx, lt, d, t):
+    gym(ctx, t)
+    stumble = math.sin(lt * 5) * 120 * clamp(lt / 0.6)
+    bonk = 0.78 * d
+    shake(ctx, lt - bonk, 22, 0.35)
+    cam(ctx, lt, d, 540, FLOOR - 620, 1.5, kick=0)
+    bx = 540 + stumble if lt < bonk else 540 + math.sin(bonk * 5) * 120
+    bruno(ctx, bx, FLOOR + 60, 1.0, t, expr="shock", pose="eyes", extra={"blind": 1, "tilt": 0.08 * math.sin(lt * 5)})
+    if lt > bonk:
+        from episodes.ep2 import stars_dizzy
+        stars_dizzy(ctx, bx, FLOOR + 60 - 1000, t, 110)
+    screen(ctx)
+    white(ctx, 1 - lt / 0.9)
+    if lt > 0.5:
+        sticker(ctx, "¡MIS OJOS!", 540, 330, lt - 0.5, "#ff4f6a", fg="#ffffff", size=130, rot=-0.05)
+
+
 def s_hall_smile(ctx, lt, d, t):
     hallway(ctx, t)
     cam(ctx, lt, d, 540, 1080, 1.0, 1.1)
@@ -562,10 +639,18 @@ SENTENCES = [
          gap=0.45, shots=[
         dict(name="sonrisa", draw=s_reveal, flash=True, sfx=sfx((0.1, "metal_2", 0.4), (0.9, "~sparkle", 0.7, 1.6),
                                                                 (0.95, "~ding", 0.5, 1.0), (1.0, "ui_confirm_1", 0.4)))]),
-    dict(text="Bruno sonrió a su lado... y por primera vez, sus dientes se veían amarillos.",
-         hl=["Bruno", "amarillos"], shots=[
-        dict(name="bruno_amarillo", draw=s_bruno_yellow, trans="whip",
-             sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.3, "~ding", 0.3, 0.6), (2.4, "ui_scratch_0", 0.45)))]),
+    dict(text="En el gimnasio, Bruno se acercó a burlarse de él...", hl=["Bruno", "burlarse"], shots=[
+        dict(name="bruno_viene", draw=s_bruno_comes, trans="whip",
+             sfx=sfx((0, "~whoosh", 0.4, 0.25), *[(0.2 + i * 0.32, "step_concrete_%d" % i, 0.3) for i in range(4)],
+                     (1.7, "ui_scratch_0", 0.3)))]),
+    dict(text="...pero Tito solo le sonrió.", hl=["sonrió"], shots=[
+        dict(name="solo_sonrie", draw=s_just_smile, trans="zoom", sfx=sfx((0.5, "~ding", 0.4, 0.8)))]),
+    dict(text="Y la sonrisa brilló tanto... que Bruno quedó ciego por un segundo.", hl=["brilló", "ciego"],
+         gap=0.4, shots=[
+        dict(name="brillo", draw=s_flash, w=1.1, sfx=sfx((0, "~riser", 0.45, 1.4), (0.1, "~sparkle", 0.6, 1.6),
+                                                        (1.2, "~ding", 0.7, 1.2))),
+        dict(name="ciego", draw=s_blind, w=1.3, sfx=sfx((0, "~fail", 0.35, 1.4), (0.3, "~tweet", 0.3, 1.6),
+                                                        (2.0, "metal_heavy_2", 0.7), (2.0, "bodyfall_2", 0.6)))]),
     dict(text="En el pasillo, Tito le sonrió a Luna...", hl=["pasillo", "Luna"], shots=[
         dict(name="pasillo", draw=s_hall_smile, trans="whip",
              sfx=sfx((0, "~whoosh", 0.4, 0.25), (1.0, "~sparkle", 0.4, 0.8)))]),
@@ -596,4 +681,4 @@ def hud_at(t, shots):
 def music_sections(shots):
     st = {s["name"]: s["start"] for s in shots}
     return [(0, "hype"), (st["planta"], "calm"), (st["limpieza"], "build"), (st["sonrisa"], "stop"),
-            (st["sonrisa"] + 0.9, "drop"), (st["falta1"], "calm"), (st["voto"], "hype")]
+            (st["sonrisa"] + 0.9, "drop"), (st["brillo"], "build"), (st["ciego"], "hype"), (st["falta1"], "calm"), (st["voto"], "hype")]
