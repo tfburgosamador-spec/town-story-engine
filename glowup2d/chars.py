@@ -558,32 +558,82 @@ def eyes(ctx, t, L, expr, look_at):
     brows(ctx, t, L, expr)
 
 
+BROW = "#3a2418"
+
+
+def nice_brow(ctx, side, by, inner_dy=0.0, raise_=0.0):
+    """A soft, kind brow: a gentle arch, the inner end slightly raised, tapering to a thin tail."""
+    y0 = by - raise_
+    n = 14
+    top, bot = [], []
+    for i in range(n + 1):
+        u = i / n
+        x = side * (26 + 86 * u)
+        cy = y0 - 15 * math.sin(math.pi * (0.12 + 0.78 * u)) + 5 * u + inner_dy * (1 - u) * 0.35
+        half = 9.5 * (1 - u) ** 0.7 + 2.5 * u  # fuller, rounded inner end, thin tail
+        top.append((x, cy - half))
+        bot.append((x, cy + half))
+    poly(ctx, top + bot[::-1])
+    src(ctx, "#5b3b28")
+    ctx.fill()
+    circle(ctx, top[0][0], (top[0][1] + bot[0][1]) / 2, (bot[0][1] - top[0][1]) / 2)  # rounded inner end
+    ctx.fill()
+
+
 def brows(ctx, t, L, expr):
     tilt = {"determined": 18, "sad": -16, "shock": -10}.get(expr, 0)
     lift = -30 if expr == "shock" else 0
     by = -62 + lift
-    if L["unibrow"] > 0:
-        # one fat, wiggly, hairy brow (a worm)
-        pts = []
-        for i in range(13):
-            u = i / 12
-            x = -112 + 224 * u
-            y = by + wob(t, 1.6, 6, u * 1.5) + 10 * math.sin(u * math.pi) * 0.4 + (abs(x) / 112) * -tilt * 0.6
-            pts.append((x, y + (10 if abs(x) < 30 else 0) * (1 if tilt > 0 else 0)))
-        w = 26 * L["unibrow"] + 8
-        line(ctx, pts, w + 4, INK)
-        line(ctx, pts, w - 6, "#3a2418")
-        for i, (x, y) in enumerate(pts[::2]):
-            line(ctx, [(x, y - w / 2 + 2), (x + 6, y - w / 2 - 8)], 3, INK)
-    else:
+    if L["unibrow"] <= 0 or L.get("nice_brows"):
         for side in (-1, 1):
-            a = side * 56
-            line(ctx, [(a - 34, by + tilt * (0.6 if side > 0 else -0.6) * -side * side),
-                       (a + 34, by - tilt * (0.6 if side > 0 else -0.6) * -side * side)], 15, "#3a2418")
+            r = 20 if (expr == "sly" and side > 0) else 0
+            soft = max(-8.0, min(6.0, tilt * 0.4))  # never let the nice brows look angry
+            nice_brow(ctx, side, by + 2, inner_dy=soft, raise_=r)
+        return
+    # one fat, wiggly, hairy brow (a worm)
+    wig = L.get("wiggle", 1.0)
+    pts = []
+    for i in range(13):
+        u = i / 12
+        x = -112 + 224 * u
+        y = by + wob(t, 1.6, 6 * wig, u * 1.5) + 10 * math.sin(u * math.pi) * 0.4 + (abs(x) / 112) * -tilt * 0.6
+        pts.append((x, y + (10 if abs(x) < 30 else 0) * (1 if tilt > 0 else 0)))
+    w = 26 * L["unibrow"] + 8
+    gap = L.get("brow_gap", 0.0)  # waxed middle: 0 none .. 1 fully separated
+    cut = L.get("brow_cut", 0)  # 1: the right half was shaved off
+    gx = 4 + 30 * gap
+
+    def keep(p):
+        return not (gap > 0 and abs(p[0]) < gx) and not (cut and p[0] > 8)
+    runs, cur = [], []
+    for p in pts:
+        if keep(p):
+            cur.append(p)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    if cut:  # bare pink shaved patch
+        ellipse(ctx, 62, by, 56, 16)
+        src(ctx, "#f7a58a", 0.7)
+        ctx.fill()
+    for run in runs:
+        if len(run) < 2:
+            continue
+        line(ctx, run, w + 4, INK)
+        line(ctx, run, w - 6, BROW)
+        for x, y in run[::2]:
+            line(ctx, [(x, y - w / 2 + 2), (x + 6, y - w / 2 - 8)], 3, INK)
+    if L.get("marker"):  # brow drawn back on with a marker: crooked and angry
+        line(ctx, [(16, by + 14), (50, by - 6), (90, by - 30), (118, by - 8)], 11, "#111111")
 
 
 def mouth(ctx, t, L, expr):
     my = 108
+    if expr in ("smile", "grin") and max(L["teeth"], L.get("green", 0.0)) < 0.5:
+        pretty_smile(ctx, my, L)
+        return
     if expr in ("happy", "love", "grin"):
         ctx.move_to(-72, my - 12)
         ctx.curve_to(-50, my + 50, 50, my + 50, 72, my - 12)
@@ -596,9 +646,6 @@ def mouth(ctx, t, L, expr):
         ctx.clip()
         teeth(ctx, -62, my - 14, 124, 22, L)
         ctx.restore()
-        return
-    if expr == "smile" and max(L["teeth"], L.get("green", 0.0)) < 0.5:
-        pretty_smile(ctx, my, L)
         return
     if expr in ("smile", "aah"):
         wide = 92 if expr == "smile" else 70
@@ -647,7 +694,7 @@ def mouth(ctx, t, L, expr):
         ctx.set_line_width(7)
         ctx.stroke()
         return
-    if expr in ("meh", "determined") and max(L["teeth"], L.get("green", 0.0)) < 0.5:
+    if expr in ("meh", "determined", "sly") and max(L["teeth"], L.get("green", 0.0)) < 0.5:
         ctx.move_to(-48, my - 2)  # nice teeth now: a calm closed smile
         ctx.curve_to(-22, my + 18, 24, my + 18, 50, my - 4)
         src(ctx, INK)
@@ -1226,7 +1273,10 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
             ctx.fill()
     # brows (thick, confident)
     for side in (-1, 1):
-        line(ctx, [(side * 22, -40 + (6 if expr in ("smug", "laugh") else 0)), (side * 68, -48)], 13, BRUNO_HAIR)
+        up = extra.get("brow_up", 0.0) * 20 if side > 0 else 0.0
+        tw = extra.get("twitch", 0.0) * 8 * math.sin(t * 60 + side)
+        line(ctx, [(side * 22, -40 + (6 if expr in ("smug", "laugh") else 0) - up + tw), (side * 68, -48 - up * 1.2 - tw)],
+             13, BRUNO_HAIR)
     # eyes
     lx, ly = look_at
     for side in (-1, 1):
