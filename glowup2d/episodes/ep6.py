@@ -246,18 +246,18 @@ def s_trip(ctx, lt, d, t):
     hallway(ctx, t)
     cam(ctx, lt, d, 470, FLOOR - 300, 1.35, kick=0.03)
     hit = 0.55 * d
+    bruno_trip(ctx, 760, FLOOR + 60, t)  # Bruno behind, his foot out on the floor
     u = clamp(lt / hit)
-    tx = 160 + 160 * u
+    tx = 140 + 330 * u
     if lt < hit:
-        tito(ctx, tx, FLOOR + 80, 0.82, t * 1.6, look=JAW, expr="grin", pose="walk", look_at=(1, 0))
-    else:
-        k = clamp((lt - hit) / 0.4)
+        tito(ctx, tx, FLOOR + 110, 0.82, t * 1.6, look=JAW, expr="grin", pose="walk", look_at=(1, 0))
+    else:  # trips over the foot and dives forward, in front of Bruno
+        k = clamp((lt - hit) / 0.45)
         ctx.save()
-        ctx.translate(tx + 120 * k, FLOOR + 80 - 60 * math.sin(k * math.pi))
-        ctx.rotate(0.9 * k)
+        ctx.translate(tx + 60 * k, FLOOR + 110 - 120 * math.sin(k * math.pi))
+        ctx.rotate(1.2 * k)
         tito(ctx, 0, 0, 0.82, t, look=JAW, expr="shock", extra={"no_shadow": 1})
         ctx.restore()
-    bruno_trip(ctx, 720, FLOOR + 90, t)
     screen(ctx)
     if lt > hit:
         sticker(ctx, "¡ZANCADILLA!", 540, 330, lt - hit, "#ff4f6a", fg="#ffffff", size=110, rot=-0.05)
