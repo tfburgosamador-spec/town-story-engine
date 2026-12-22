@@ -375,6 +375,17 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         src(ctx, INK)
         ctx.set_line_width(5)
         ctx.stroke()
+    if L.get("jaw"):  # a defined jawline once the double chin is gone
+        ctx.save()
+        ellipse(ctx, 0, 0, 150, 160)
+        ctx.clip()
+        ctx.move_to(-128, 60)
+        ctx.curve_to(-100, 140, -40, 158, 0, 158)
+        ctx.curve_to(40, 158, 100, 140, 128, 60)
+        src(ctx, "#c98a5e", 0.55 * L["jaw"])
+        ctx.set_line_width(10)
+        ctx.stroke()
+        ctx.restore()
     # hair
     hair_pts = [(-150, -10), (-158, -70), (-130, -135), (-80, -170), (-20, -182), (40, -178), (95, -160),
                 (140, -118), (156, -60), (150, -10), (128, -70), (90, -105), (40, -98), (-10, -118), (-60, -100),
@@ -940,6 +951,17 @@ def luna(ctx, x, y, s, t, expr="smile", pose="idle", look_at=(0, 0), extra=None)
     dress_pts = [(-60, -575), (-66, -480), (-flare, -250), (-flare * 0.5, -236), (0, -244), (flare * 0.5, -236),
                  (flare, -250), (66, -480), (60, -575), (0, -548)]
     shade(ctx, lambda: smooth(ctx, dress_pts), "#4a0a20", size=(2 * flare, 330), alpha=0.25)
+    if extra.get("stain"):  # chocolate milk all over the dress
+        k = extra["stain"]
+        for sx, sy, r in ((-20, -500, 40), (30, -440, 52), (-40, -380, 34), (20, -330, 44), (50, -520, 22),
+                          (-10, -280, 26)):
+            smooth(ctx, [(sx - r * k, sy), (sx - r * 0.3 * k, sy - r * 0.8 * k), (sx + r * 0.6 * k, sy - r * 0.6 * k),
+                         (sx + r * k, sy + r * 0.2 * k), (sx + r * 0.2 * k, sy + r * 0.9 * k), (sx - r * 0.7 * k, sy + r * 0.6 * k)])
+            src(ctx, "#7a4a2a", 0.9)
+            ctx.fill()
+        for i in range(4):  # drips
+            dx = -40 + i * 28
+            line(ctx, [(dx, -300), (dx, -300 + 40 * k + 15 * (i % 2))], 10, "#7a4a2a", 0.9)
     for fx_ in (-60, 0, 60):  # soft folds
         ctx.move_to(fx_ * 0.4, -470)
         ctx.curve_to(fx_ * 0.8, -400, fx_ * 1.3, -330, fx_ * 1.7, -255)
@@ -1059,7 +1081,7 @@ def luna_face(ctx, t, expr, look_at, extra):
             ctx.set_line_width(5)
             ctx.stroke()
         else:
-            up, down = (34, 26) if expr == "shock" else (27, 19)
+            up, down = (34, 26) if expr == "shock" else ((20, 17) if expr == "angry" else (27, 19))
             almond(ctx, ex, ey, 27, up, down, side)
             src(ctx, "#ffffff")
             ctx.fill()
@@ -1098,6 +1120,16 @@ def luna_face(ctx, t, expr, look_at, extra):
         # natural brows
         by = -36 - (10 if expr == "shock" else 0)
         tilt = 8 if expr == "disgust" else 0
+        if expr == "angry":  # hurt and angry: inner ends pulled down, a tear in each eye
+            ctx.move_to(ex - side * 24, by + 16)
+            ctx.curve_to(ex - side * 8, by + 6, ex + side * 8, by - 4, ex + side * 26, by - 6)
+            src(ctx, "#5a3420")
+            ctx.set_line_width(7)
+            ctx.stroke()
+            d = (t * 0.8 + (side > 0) * 0.5) % 1
+            ellipse(ctx, ex + side * 14, ey + 26 + 40 * d, 6, 9)
+            fs(ctx, "#8fd8ff", 2.5, alpha=1 - d)
+            continue
         ctx.move_to(ex - side * 24, by + 6 + (tilt if side > 0 else -tilt) * side * side)
         ctx.curve_to(ex - side * 8, by - 4, ex + side * 8, by - 6, ex + side * 26, by + 2 - tilt)
         src(ctx, "#5a3420")
@@ -1128,6 +1160,12 @@ def luna_face(ctx, t, expr, look_at, extra):
     elif expr == "shock":
         ellipse(ctx, 0, 88, 13, 16)
         fs(ctx, "#a8434e", 4)
+    elif expr == "angry":
+        ctx.move_to(-22, 92)
+        ctx.curve_to(-10, 80, 10, 80, 22, 92)
+        src(ctx, INK)
+        ctx.set_line_width(5)
+        ctx.stroke()
     else:
         # natural soft smile: thin rosy lips
         ctx.move_to(-24, 80)

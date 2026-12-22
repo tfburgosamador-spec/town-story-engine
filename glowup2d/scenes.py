@@ -569,7 +569,7 @@ def invitation(ctx, x, y, s, rot=0.0):
     heart(ctx, 0, -70, 44)
     fs(ctx, "#ff4f86", 6)
     draw_text(ctx, "FIESTA DE LUNA", 0, 30, 62, "#e8325f")
-    draw_text(ctx, "EN 30 DÍAS", 0, 100, 48, INK)
+    draw_text(ctx, "¡ESTÁS INVITADO!", 0, 100, 48, INK)
     ctx.restore()
 
 
