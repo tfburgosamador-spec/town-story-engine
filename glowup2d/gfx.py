@@ -238,6 +238,8 @@ def draw_text(ctx, text, x, y, size, fill="#ffffff", stroke_w=0, scale=1.0, rot=
               anchor="c", font=FONT_BIG, shadow=0, stroke=INK):
     s = text_surface(text, size, fill, stroke, stroke_w, font, shadow)
     w, h = s.get_width(), s.get_height()
+    if abs(scale) < 0.02:
+        return 0, 0
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(rot)
@@ -258,7 +260,7 @@ def text_width(text, size, stroke_w=0, font=FONT_BIG):
 def sticker(ctx, text, x, y, lt, color="#7CE35B", fg=INK, size=110, rot=-0.06, delay=0.0):
     """A tilted sign that pops in (like a label slapped on the screen)."""
     k = back((lt - delay) / 0.28)
-    if k <= 0:
+    if k <= 0.02:  # a near-zero scale makes cairo fail ("out of memory")
         return
     tw = text_width(text, size)
     w, h = tw + 70, size * 1.35
