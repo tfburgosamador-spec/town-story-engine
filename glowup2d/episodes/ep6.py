@@ -16,9 +16,9 @@ from gfx import (screen, INK, W, H, back, circle, clamp, draw_text, ease_in_out,
 from scenes import FLOOR, burst, calendar, hallway, hearts_rain, invitation
 
 EP = 6
-END_HOLD = 1.8
+END_HOLD = 1.6
 SPEED = 0.86
-GAP = 0.45
+GAP = 0.4
 MUSIC_GAIN = 0.14
 VIGNETTE = 0.30
 WARM = 0.03
@@ -416,51 +416,33 @@ def sfx(*ev):
     return list(ev)
 
 
+# The short cut (~28 s, the user asked): fewer lines, only the scenes that carry the story.
 SENTENCES = [
-    dict(text="Ustedes votaron... y ganó la papada.", hl=["votaron", "papada"], shots=[
-        dict(name="votos", draw=s_votes, w=1.2, sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.05, "~riser", 0.25, 0.9),
-                                                        (0.9, "ui_confirm_0", 0.6))),
-        dict(name="papada", draw=s_chin_wins, trans="zoom", sfx=sfx((0, "punch_0", 0.5), (0.1, "~boing", 0.6, 0.9)))]),
-    dict(text="Día seis. Faltan cuatro días para la fiesta de Luna.", hl=["seis", "fiesta"], shots=[
-        dict(name="dia6", draw=s_day6, trans="whip", sfx=sfx((0, "~whoosh", 0.4, 0.25), (0.1, "ui_drop_0", 0.5),
-                                                             (0.5, "~sparkle", 0.4, 1.0)))]),
-    dict(text="La papada de Tito temblaba como gelatina.", hl=["papada", "gelatina"], shots=[
-        dict(name="gelatina", draw=s_jelly, trans="zoom", sfx=sfx((0.1, "~boing", 0.5, 0.8), (1.0, "~boing", 0.4, 0.8)))]),
-    dict(text="Así que masticó chicle... e hizo ejercicios de cuello toda la mañana.", hl=["chicle", "cuello"], shots=[
-        dict(name="chicle", draw=s_gum, w=1.0, trans="whip", sfx=sfx((0.1, "~riser", 0.2, 1.2), (1.45, "~pop", 0.8, 0.2))),
-        dict(name="cuello", draw=s_neck, w=1.1, trans="drop",
-             sfx=sfx(*[(0.2 + i * 0.4, "cloth_%d" % (i % 5), 0.3) for i in range(6)]))]),
-    dict(text="Y al mediodía, la papada se desinfló como un globo.", hl=["desinfló", "globo"], shots=[
-        dict(name="desinfla", draw=s_deflate, trans="zoom", sfx=sfx((0.1, "~spray", 0.5, 2.0), (2.0, "~pop", 0.4, 0.1)))]),
-    dict(text="Y por primera vez... se le notó la mandíbula.", hl=["primera", "mandíbula"], gap=0.5, shots=[
-        dict(name="mandibula", draw=s_jaw, flash=True, sfx=sfx((0.2, "~sparkle", 0.7, 1.6), (0.25, "~ding", 0.5, 1.0),
-                                                               (0.3, "ui_confirm_1", 0.4)))]),
-    dict(text="Feliz, fue al pasillo a darle una flor a Luna.", hl=["pasillo", "flor"], shots=[
-        dict(name="al_pasillo", draw=s_to_hall, trans="whip",
-             sfx=sfx((0, "~whoosh", 0.4, 0.25), *[(0.2 + i * 0.3, "step_concrete_%d" % (i % 5), 0.3) for i in range(6)]))]),
-    dict(text="Pero Bruno le puso el pie.", hl=["Bruno", "pie"], shots=[
-        dict(name="zancadilla", draw=s_trip, trans="zoom", sfx=sfx((0, "step_concrete_0", 0.3), (0.3, "step_concrete_1", 0.3),
-                                                                   (1.0, "~whoosh", 0.6, 0.4), (1.05, "ui_scratch_0", 0.5)))]),
-    dict(text="Tito salió volando... y su leche con chocolate cayó encima del vestido de Luna.",
-         hl=["volando", "vestido"], shots=[
-        dict(name="leche", draw=s_splash, sfx=sfx((0, "~whoosh", 0.5, 0.6), (0.3, "bodyfall_1", 0.7),
-                                                  (2.2, "~spray", 0.8, 0.8), (2.2, "punch_2", 0.4)))]),
-    dict(text="Todo el pasillo se rió.", hl=["rió"], shots=[
-        dict(name="risas", draw=s_laugh, trans="zoom", sfx=sfx((0.2, "ui_scratch_1", 0.3), (0.3, "~boing", 0.3, 0.5)))]),
-    dict(text="Luna rompió la invitación... y le dijo: ya no estás invitado.", hl=["rompió", "invitado"], gap=0.5,
+    dict(text="Día seis: ganó la papada.", hl=["seis", "papada"], shots=[
+        dict(name="votos", draw=s_votes, w=0.9, sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.6, "ui_confirm_0", 0.6))),
+        dict(name="papada", draw=s_jelly, w=1.1, trans="zoom", sfx=sfx((0, "punch_0", 0.5), (0.1, "~boing", 0.6, 0.9)))]),
+    dict(text="Chicle, ejercicios... y por fin se le notó la mandíbula.", hl=["chicle", "mandíbula"], shots=[
+        dict(name="chicle", draw=s_gum, w=1.0, trans="whip", sfx=sfx((0.1, "~riser", 0.2, 0.9), (0.95, "~pop", 0.8, 0.2))),
+        dict(name="mandibula", draw=s_jaw, w=1.1, flash=True,
+             sfx=sfx((0.1, "~sparkle", 0.7, 1.4), (0.15, "~ding", 0.5, 1.0), (0.2, "ui_confirm_1", 0.4)))]),
+    dict(text="Fue a darle una flor a Luna... pero Bruno le puso el pie.", hl=["flor", "pie"], shots=[
+        dict(name="al_pasillo", draw=s_to_hall, w=1.0, trans="whip",
+             sfx=sfx((0, "~whoosh", 0.4, 0.25), *[(0.2 + i * 0.3, "step_concrete_%d" % (i % 5), 0.3) for i in range(4)])),
+        dict(name="zancadilla", draw=s_trip, w=1.0, sfx=sfx((0.75, "~whoosh", 0.6, 0.4), (0.8, "ui_scratch_0", 0.5)))]),
+    dict(text="Su leche cayó en el vestido de Luna.", hl=["leche", "vestido"], shots=[
+        dict(name="leche", draw=s_splash, sfx=sfx((0, "~whoosh", 0.5, 0.5), (0.2, "bodyfall_1", 0.7),
+                                                  (1.0, "~spray", 0.8, 0.8), (1.0, "punch_2", 0.4)))]),
+    dict(text="Todos se rieron.", hl=["rieron"], shots=[
+        dict(name="risas", draw=s_laugh, trans="zoom", sfx=sfx((0.1, "ui_scratch_1", 0.3), (0.2, "~boing", 0.3, 0.5)))]),
+    dict(text="Y Luna rompió la invitación: ya no estás invitado.", hl=["rompió", "invitado"], shots=[
+        dict(name="rompe", draw=s_rip, trans="zoom", sfx=sfx((0.6, "cloth_4", 0.9), (0.65, "punch_3", 0.4),
+                                                             (1.0, "~fail", 0.45, 1.4)))]),
+    dict(text="Bruno sonrió...", hl=["Bruno"], shots=[
+        dict(name="bruno_sonrie", draw=s_bruno_smile, trans="whip", sfx=sfx((0.5, "~ding", 0.4, 0.6)))]),
+    dict(text="Pero alguien... lo grabó todo.", hl=["alguien", "grabó"], shots=[
+        dict(name="grabado", draw=s_recorded, sfx=sfx((0.1, "~riser", 0.3, 1.4), (1.2, "ui_question_0", 0.5)))]),
+    dict(text="¿Perdón, enfrentar a Bruno, o buscar el video? Comenta: A, B o C.", hl=["perdón", "Bruno", "video"],
          shots=[
-        dict(name="rompe", draw=s_rip, trans="zoom", sfx=sfx((1.0, "cloth_4", 0.9), (1.05, "punch_3", 0.4),
-                                                             (2.0, "~fail", 0.45, 1.6)))]),
-    dict(text="A Tito se le rompió el corazón.", hl=["corazón"], shots=[
-        dict(name="corazon", draw=s_tito_broken, sfx=sfx((0.2, "~sob", 0.35, 1.6), (0.4, "ui_glitch_0", 0.3)))]),
-    dict(text="Y Bruno... sonrió.", hl=["Bruno", "sonrió"], shots=[
-        dict(name="bruno_sonrie", draw=s_bruno_smile, trans="whip", sfx=sfx((0.6, "~ding", 0.4, 0.6)))]),
-    dict(text="Pero nadie se dio cuenta... de que alguien lo grabó todo.", hl=["nadie", "grabó"], shots=[
-        dict(name="grabado", draw=s_recorded, sfx=sfx((0.2, "~riser", 0.3, 1.8), (1.6, "ui_question_0", 0.5)))]),
-    dict(text="Ahora ustedes deciden qué hace Tito.", hl=["ustedes", "deciden"], shots=[
-        dict(name="deciden", draw=s_you_decide, trans="zoom", sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.3, "ui_pop_1", 0.4)))]),
-    dict(text="¿Pedirle perdón, enfrentar a Bruno, o buscar el video? Comenta: A, B o C.",
-         hl=["perdón", "Bruno", "video"], shots=[
         dict(name="voto", draw=s_decide, trans="zoom", sfx=sfx((0, "~whoosh", 0.4, 0.3), (0.05, "ui_pop_1", 0.5),
                                                              (0.2, "ui_pop_2", 0.5), (0.35, "ui_pop_3", 0.5)))]),
 ]
@@ -472,7 +454,7 @@ def hud_at(t, shots):
     out = dict(ep=6, glow=70, love=32, label="DÍA")
     if t >= start["mandibula"]:
         out.update(glow=80, glow_from=70, glow_t=(t - start["mandibula"]) / 1.0)
-    rip = start["rompe"] + 1.0
+    rip = start["rompe"] + 0.6
     if t >= rip:
         out.update(love=0, love_from=32, love_t=(t - rip) / 1.2)
     return out
@@ -480,6 +462,5 @@ def hud_at(t, shots):
 
 def music_sections(shots):
     st = {s["name"]: s["start"] for s in shots}
-    return [(0, "hype"), (st["chicle"], "build"), (st["mandibula"], "drop"), (st["al_pasillo"], "calm"),
-            (st["zancadilla"], "stop"), (st["leche"], "hype"), (st["rompe"], "stop"), (st["corazon"], "sad"),
-            (st["grabado"], "build"), (st["voto"], "hype")]
+    return [(0, "hype"), (st["mandibula"], "drop"), (st["zancadilla"], "stop"), (st["leche"], "hype"),
+            (st["rompe"], "sad"), (st["grabado"], "build"), (st["voto"], "hype")]
