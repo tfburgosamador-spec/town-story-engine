@@ -953,8 +953,6 @@ def build_beat(plan, i):
                          color="#eaffea")
                 if k % 2 == 0:
                     S.effect(tk, "impact", pos=(tx, ty, hz), radius=1.6, n=8)
-                if k % 3 == 0:
-                    S.effect(tk, "sfx", name="zap", gain=0.8)
             S.effect(t, "sfx", name="rise", gain=1.0)
             if t_end < dur - 0.3:
                 A.pose(a, t_end, "neutral", dur=0.3)
@@ -992,8 +990,6 @@ def build_beat(plan, i):
                 if k % 3 == 0:
                     S.effect(tk, "blast", pos=(px, py, pz + 0.8), size=1.4 + 2.2 * u, dur=0.3, color=col,
                              strength=3.0 + 2 * u, alpha=0.18 + 0.14 * u)
-                if k % 7 == 3:
-                    S.effect(tk, "sfx", name="zap", gain=0.5 + 0.5 * u)
             S.effect(t, "sfx", name="rise", gain=1.0)
             S.effect(t + hold * 0.6, "sfx", name="thunder", gain=0.9)
         elif verb == "hide":
