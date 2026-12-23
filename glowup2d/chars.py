@@ -408,6 +408,11 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
             ctx.set_line_width(10)
             ctx.stroke()
         ctx.restore()
+        ctx.move_to(0, 136)  # small chin dimple: a short soft line in the middle of the chin
+        ctx.curve_to(-3, 142, -3, 148, 0, 153)
+        src(ctx, "#8a4a2a", 0.85 * q)
+        ctx.set_line_width(5)
+        ctx.stroke()
     if extra.get("effort"):
         ellipse(ctx, 0, 10, 140, 150)
         src(ctx, "#ff3b3b", 0.32 * extra["effort"])
