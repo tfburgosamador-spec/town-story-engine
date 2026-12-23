@@ -341,6 +341,10 @@ def _tito_hands(pose, t, extra):
         h[1] = (220 + wob(t, 2.5, 30), -520)
     elif pose == "hold":
         h[1] = (150, -330)
+    elif pose == "phone":  # holds a phone up to show someone
+        h[1] = (230, -520)
+    elif pose == "chin_push":  # fist pushing up under the chin (jaw exercise)
+        h[1] = (20, -300 - 12 * abs(math.sin(t * 7)))
     return h
 
 
@@ -361,10 +365,40 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         ellipse(ctx, side * 150, 8, 10, 16)
         src(ctx, TITO_SKIN_D)
         ctx.fill()
-    # face
-    ellipse(ctx, 0, 0, 150, 160)
+    # face (a square, strong jaw when L["jaw_sq"] > 0)
+    q = L.get("jaw_sq", 0.0)
+
+    def face_path():
+        if q <= 0:
+            ellipse(ctx, 0, 0, 150, 160)
+            return
+        a0 = math.asin(20 / 160)
+        ctx.new_path()
+        for i in range(41):  # top of the head: ellipse arc from the right cheek over to the left cheek
+            a = a0 - i * (math.pi + 2 * a0) / 40
+            ctx.line_to(150 * math.cos(a), 160 * math.sin(a))
+        w = 150 + 6 * q
+        ctx.curve_to(-w, 80, -w + 2 * q, 118 + 14 * q, -112 - 16 * q, 140 + 14 * q)  # left jaw corner
+        ctx.curve_to(-80, 166 + 16 * q, -40, 172 + 20 * q, 0, 172 + 20 * q)
+        ctx.curve_to(40, 172 + 20 * q, 80, 166 + 16 * q, 112 + 16 * q, 140 + 14 * q)
+        ctx.curve_to(w - 2 * q, 118 + 14 * q, w, 80, 150 * math.cos(a0), 160 * math.sin(a0))
+        ctx.close_path()
+
+    face_path()
     fs(ctx, TITO_SKIN)
-    shade(ctx, lambda: ellipse(ctx, 0, 0, 150, 160), "#7a3a20", size=(300, 320), alpha=0.18)
+    shade(ctx, face_path, "#7a3a20", size=(300, 320), alpha=0.18)
+    if q > 0:
+        for side in (-1, 1):  # jaw-muscle shadows
+            ctx.move_to(side * 140, 70)
+            ctx.curve_to(side * 138, 110, side * 122, 140, side * 86, 160 + 10 * q)
+            src(ctx, "#b8754a", 0.65 * q)
+            ctx.set_line_width(9)
+            ctx.stroke()
+        ctx.move_to(-11, 170 + 20 * q)  # chin cleft
+        ctx.curve_to(-4, 160 + 18 * q, 4, 160 + 18 * q, 11, 170 + 20 * q)
+        src(ctx, "#8a4a2a", 0.85 * q)
+        ctx.set_line_width(5)
+        ctx.stroke()
     if extra.get("effort"):
         ellipse(ctx, 0, 10, 140, 150)
         src(ctx, "#ff3b3b", 0.32 * extra["effort"])
@@ -375,7 +409,7 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         src(ctx, INK)
         ctx.set_line_width(5)
         ctx.stroke()
-    if L.get("jaw"):  # a defined jawline once the double chin is gone
+    if L.get("jaw") and not L.get("jaw_sq"):  # a defined jawline once the double chin is gone
         ctx.save()
         ellipse(ctx, 0, 0, 150, 160)
         ctx.clip()
