@@ -378,44 +378,36 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
         for i in range(41):  # top of the head: ellipse arc from the right temple over to the left temple
             a = a0 - i * (math.pi + 2 * a0) / 40
             ctx.line_to(150 * math.cos(a), 160 * math.sin(a))
-        cx, cy = 116 - 6 * q, 118 + 4 * q   # jaw corner (pulled in = slim)
-        ch = 166 + 4 * q                   # chin bottom
-        ctx.curve_to(-148, 40, -cx - 14, cy - 40, -cx, cy)       # hollow cheek down to the corner
-        ctx.line_to(-46, ch - 8)                                 # straight, sharp jawline
-        ctx.curve_to(-30, ch, 30, ch, 46, ch - 8)                 # small square chin
-        ctx.line_to(cx, cy)
-        ctx.curve_to(cx + 14, cy - 40, 148, 40, 150 * math.cos(a0), 160 * math.sin(-a0))
+        # natural slim jaw: cheeks ease inward, softly rounded jaw corners, gentle chin
+        cx, cy = 124 - 8 * q, 112 + 6 * q
+        ch = 166
+        ctx.curve_to(-150, 50, -cx - 8, cy - 26, -cx, cy)
+        ctx.curve_to(-cx + 6, cy + 18, -70, ch - 14, -36, ch - 3)
+        ctx.curve_to(-18, ch + 1, 18, ch + 1, 36, ch - 3)
+        ctx.curve_to(70, ch - 14, cx - 6, cy + 18, cx, cy)
+        ctx.curve_to(cx + 8, cy - 26, 150, 50, 150 * math.cos(a0), 160 * math.sin(-a0))
         ctx.close_path()
 
     face_path()
     fs(ctx, TITO_SKIN)
     shade(ctx, face_path, "#7a3a20", size=(300, 320), alpha=0.18)
     if q > 0:
-        cx, cy = 116 - 6 * q, 118 + 4 * q
-        ch = 166 + 4 * q
+        cx, cy = 124 - 8 * q, 112 + 6 * q
         ctx.save()
         face_path()
         ctx.clip()
-        for side in (-1, 1):
-            # hollow under the cheekbone (diagonal soft shadow)
-            ctx.move_to(side * 112, 36)
-            ctx.curve_to(side * 100, 62, side * 92, 80, side * 80, 98)
-            src(ctx, "#b8754a", 0.45 * q)
-            ctx.set_line_width(11)
+        for side in (-1, 1):  # light cheekbone shadow and a soft line under the jaw
+            ctx.move_to(side * 108, 44)
+            ctx.curve_to(side * 100, 64, side * 94, 78, side * 86, 92)
+            src(ctx, "#c98a5e", 0.3 * q)
+            ctx.set_line_width(10)
             ctx.stroke()
-            # shadow along the jawline edge
-            ctx.move_to(side * (cx + 6), cy - 30)
-            ctx.line_to(side * cx, cy)
-            ctx.line_to(side * 46, ch - 8)
-            src(ctx, "#a8643c", 0.6 * q)
-            ctx.set_line_width(14)
+            ctx.move_to(side * (cx + 2), cy - 20)
+            ctx.curve_to(side * (cx - 4), cy + 16, side * 70, 150, side * 36, 160)
+            src(ctx, "#b8754a", 0.35 * q)
+            ctx.set_line_width(10)
             ctx.stroke()
         ctx.restore()
-        ctx.move_to(-8, ch - 8)  # chin cleft
-        ctx.curve_to(-4, ch - 18, 4, ch - 18, 8, ch - 8)
-        src(ctx, "#8a4a2a", 0.85 * q)
-        ctx.set_line_width(5)
-        ctx.stroke()
     if extra.get("effort"):
         ellipse(ctx, 0, 10, 140, 150)
         src(ctx, "#ff3b3b", 0.32 * extra["effort"])
