@@ -957,6 +957,8 @@ def build_beat(plan, i):
             if t_end < dur - 0.3:
                 A.pose(a, t_end, "neutral", dur=0.3)
             reactions.append((t, a))
+        elif verb == "girth":   # {"to": 0.0, "dur": 1.5}: the belly grows or shrinks on screen (0 = flat, 1 = full)
+            girth_to(a, t, d.get("to", 0.0), d.get("dur", 1.0))
         elif verb == "shake":   # {"until", "amp": 0.18}: the body trembles (hit by a beam, straining)
             t_end = at(d["until"]) if "until" in d else min(dur, t + 1.0)
             x0, y0 = a.value("root.x", t), a.value("root.y", t)

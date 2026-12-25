@@ -79,6 +79,8 @@ PROPS = {
     "shield":       dict(size=(2.6, 2.6, 0.3), hand=True, grip=(0.0, 0.0, -1.75), hold_rot=(0.0, 0.0, 0.0)),
     "calendar": dict(size=(3.6, 0.6, 5.2)),
     "stormbreaker": dict(size=(2.3, 0.55, 3.5), hand=True, grip=(0.0, 0.0, -1.0), hold_rot=(180.0, 0.0, 0.0)),
+    "barbell":      dict(size=(8.4, 2.0, 2.0), hand=True, grip=(0.0, 0.0, 0.0), hold_rot=(0.0, 0.0, 0.0)),
+    "dumbbell":     dict(size=(2.2, 0.85, 0.85), hand=True, grip=(0.0, 0.0, 0.0), hold_rot=(0.0, 0.0, 0.0)),
 }
 HAND = {k for k, v in PROPS.items() if v.get("hand")}
 

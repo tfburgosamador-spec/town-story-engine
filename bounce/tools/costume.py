@@ -512,8 +512,121 @@ def bella_paint(part, x, y, z, nx, ny, nz, out):
 bella_paint.overlay = True
 
 
+def robert_gym_paint(part, x, y, z, nx, ny, nz, out):
+    """Robert at the gym, day 1: an old grey tee too short for his belly, soaked in sweat, black gym shorts,
+    white socks and worn-out sneakers. Belly size comes from the beat's "girth"."""
+    skin, skin_d = hexc("#E8B896"), hexc("#C9946E")
+    tee, tee_d, wet = hexc("#9CA3AF"), hexc("#868D99"), hexc("#6B7280")
+    front, side = nz < -0.7, np.abs(nx) > 0.7
+    if part == "Torso":
+        out[:] = tee
+        out[np.mod((x - y) * 8, 1.0) < 0.07] = tee_d
+        out[front & (np.hypot(x * 1.3, y - 0.5) < 0.28) & (np.mod(x * 5 + y * 3, 1.0) < 0.75)] = tee_d   # sweat on the chest
+        out[side & (y > 0.1)] = wet                                                 # armpits
+        out[(nz > 0.7) & (np.abs(x) < 0.35) & (y > -0.2)] = wet                     # sweaty back
+        out[(nz < -0.7) & (np.abs(y - 0.92) < 0.05) & (np.abs(x) < 0.3)] = tee_d    # collar
+        belly = y < -0.62
+        out[belly] = skin
+        out[belly & front & (np.hypot(x, y + 0.82) < 0.05)] = skin_d
+        out[np.abs(y + 0.62) < 0.03] = tee_d
+    if part in ("Left Arm", "Right Arm"):
+        out[:] = skin
+        out[y > 0.45] = tee
+        out[(y > 0.45) & (y < 0.52)] = tee_d
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = skin
+        out[y > 0.0] = hexc("#1F2937")                                              # black gym shorts
+        out[(y > 0.0) & (np.abs(x) > 0.82)] = hexc("#F8FAFC")                        # side stripe
+        out[(y <= -0.5) & (y > -0.82)] = hexc("#F1F5F9")                             # socks
+        out[y <= -0.82] = hexc("#9A8F7A")                                            # old sneakers
+        out[(y <= -0.94)] = hexc("#5B5446")
+    return out
+
+
+def robert_fit_paint(part, x, y, z, nx, ny, nz, out):
+    """Robert after 20 days of gym: a tight light-grey tee with the six-pack and chest showing through it, strong
+    arms, black gym shorts, new white sneakers."""
+    skin, skin_d, skin_h = hexc("#E8B896"), hexc("#C08A63"), hexc("#F6CFB1")
+    tee, sh = hexc("#B3BAC5"), hexc("#4B5260")
+    lit, dark = hexc("#F4F6F9"), hexc("#7D8594")
+    front, side = nz < -0.7, np.abs(nx) > 0.7
+
+    def bulge(mask, cx, cy, rx, ry):
+        """A rounded muscle: lit at the top, shaded at the bottom, dark rim (light from above)."""
+        u, v = (x - cx) / rx, (y - cy) / ry
+        r = np.sqrt(u ** 2 + v ** 2)
+        m = mask & (r < 1.0)
+        k = np.clip(0.55 + 0.45 * v - 0.25 * r ** 3, 0, 1)[m][:, None]
+        out[m] = dark * (1 - k) + lit * k
+        out[mask & (r >= 1.0) & (r < 1.18)] = sh
+    if part == "Torso":
+        out[:] = tee
+        out[side] = hexc("#9CA3AF")
+        f = front
+        out[f & (np.abs(y - 0.93) < 0.04) & (np.abs(x) < 0.3)] = sh                  # collar
+        for sx in (-1, 1):
+            bulge(f, 0.43 * sx, 0.55, 0.4, 0.26)                                      # chest
+        for yy in (0.1, -0.22, -0.54):                                                # six-pack
+            for sx in (-1, 1):
+                bulge(f, 0.22 * sx, yy, 0.17, 0.13)
+        for sx in (-1, 1):
+            bulge(f, 0.62 * sx, -0.3, 0.1, 0.45)                                      # obliques
+        out[np.abs(y + 0.92) < 0.04] = sh                                             # hem
+    if part in ("Left Arm", "Right Arm"):
+        out[:] = skin
+        out[y > 0.5] = tee
+        out[(y > 0.5) & (y < 0.56)] = sh
+        bic = (y < 0.48) & (y > -0.05)
+        out[bic & front & (np.abs(x) < 0.55)] = skin_h                               # biceps highlight
+        out[bic & (np.abs(np.abs(x) - 0.6) < 0.06)] = skin_d                         # biceps edge
+        out[(np.abs(y + 0.12) < 0.03)] = skin_d                                      # elbow crease
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = skin
+        out[y > 0.0] = hexc("#111827")
+        out[(y > 0.0) & (np.abs(x) > 0.82)] = hexc("#22C55E")                        # green stripe
+        out[(y <= -0.5) & (y > -0.82)] = hexc("#FFFFFF")
+        out[y <= -0.82] = hexc("#F8FAFC")
+        out[(y <= -0.94)] = hexc("#22C55E")
+    return out
+
+
+def tyler_paint(part, x, y, z, nx, ny, nz, out):
+    """Tyler, the school's biggest bully: a red varsity jacket with white sleeves and a big T, dark jeans, white
+    sneakers."""
+    red, red_d, white, cream = hexc("#B91C1C"), hexc("#7F1D1D"), hexc("#F8FAFC"), hexc("#E7E2D3")
+    front = nz < -0.7
+    if part == "Torso":
+        out[:] = red
+        out[np.abs(y - 0.95) < 0.06] = cream                                          # knit collar
+        out[np.abs(y + 0.9) < 0.07] = cream                                           # knit waistband
+        out[np.abs(y + 0.9) < 0.02] = red_d
+        out[front & (np.abs(x) < 0.03)] = red_d                                       # snap line
+        for yy in (0.6, 0.2, -0.2, -0.6):
+            out[front & (np.hypot(x, y - yy) < 0.04)] = white
+        T = front & (((np.abs(y - 0.55) < 0.07) & (np.abs(x + 0.5) < 0.28)) |
+                     ((np.abs(x + 0.5) < 0.07) & (y < 0.6) & (y > 0.0)))
+        out[T] = white                                                                # big letter T
+        out[front & (((np.abs(y - 0.55) < 0.1) & (np.abs(x + 0.5) < 0.31)) |
+                     ((np.abs(x + 0.5) < 0.1) & (y < 0.63) & (y > -0.03))) & ~T] = cream
+    if part in ("Left Arm", "Right Arm"):
+        out[:] = white
+        out[np.mod(y * 6, 1.0) < 0.04] = cream
+        out[(y < -0.72) & (y > -0.86)] = cream                                        # cuffs
+        out[(y < -0.76) & (y > -0.8)] = red
+        out[y <= -0.86] = hexc("#F1C27D")                                             # hands
+    if part in ("Left Leg", "Right Leg"):
+        out[:] = hexc("#1E3A5F")
+        out[np.mod(x * 3 + y * 9, 1.0) < 0.05] = hexc("#264873")
+        out[y <= -0.82] = hexc("#FFFFFF")
+        out[y <= -0.94] = hexc("#CBD5E1")
+    return out
+
+
 COSTUMES = {
     "robert": robert_paint,
+    "robert_gym": robert_gym_paint,
+    "robert_fit": robert_fit_paint,
+    "tyler": tyler_paint,
     "bella": bella_paint,
     "thor": thor_paint,
     "jax_hero": quicksilver_paint,

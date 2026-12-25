@@ -1,0 +1,9 @@
+{
+  "use": "gym, weight room, working out, lifting weights, treadmill, fitness, training, getting in shape",
+  "look": "room",
+  "surface": "concrete",
+  "ambience": null,
+  "stage": [-8, -3, 8, 6],
+  "lanes": [],
+  "spots": [[-10, 4, 140], [10, 4, 220], [-4, -5, 0], [5, -5, 0]]
+}

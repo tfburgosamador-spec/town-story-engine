@@ -25,6 +25,11 @@ CAST = {
     "robert": (("ben", None, None, None, None, (0.24, 0.18, 0.10)), {"scale": 0.88, "girth": 1.0, "stink": True,
                                                                   "aura": {"color": "#8FCB3A", "strength": 1.4, "size": 1.18}}),
     "bella": (("lily", None, None, None, None, None), {}),
+    # episode 2 (the gym): same Robert in gym clothes (belly set per beat with "girth"), Robert after 20 days
+    # with a six-pack showing through a tight tee, and Tyler, the bully who wants Bella too
+    "robert_gym": (("ben", None, None, None, None, (0.24, 0.18, 0.10)), {"scale": 0.88, "girth": 1.0, "stink": True}),
+    "robert_fit": (("ben", None, None, None, None, (0.24, 0.18, 0.10)), {"scale": 0.95, "girth": 0.0, "stink": True}),
+    "tyler": (("jax", None, None, None, None, None), {"scale": 1.1}),
 }
 
 
@@ -75,6 +80,8 @@ def main():
         if name in costume.COSTUMES:
             costume.paint_avatar(name)
     T.overlay_faces("robert", top=ugly())
+    T.overlay_faces("robert_gym", top=ugly())
+    T.overlay_faces("robert_fit", top=ugly(acne=0.5, chin=0))
     import bella_face
     bella_face.main()                                                              # her own detailed faces
     print("cast ready:", ", ".join(CAST))

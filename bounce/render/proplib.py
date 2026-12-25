@@ -683,12 +683,34 @@ def stormbreaker(k):
     k.box((0.14, 0.3, 2.35), (1.93, 0, 2.75), "#8fd0ff", rough=0.2, emit=5.0, bevel=0.0)     # crackling blue edge
 
 
+def barbell(k):
+    """Olympic barbell centred on the origin (bar along x): chrome bar, knurled grips, big black plates with red
+    rims, collars. Origin = bar centre, so a prop z of 1.0 rests the plates on the floor."""
+    k.cyl(0.11, 8.4, (0, 0, 0), "#d4d8de", rot=(0, 90, 0), rough=0.2, sides=12)
+    for sx in (-1, 1):
+        k.cyl(0.14, 1.2, (sx * 1.2, 0, 0), "#9aa1aa", rot=(0, 90, 0), rough=0.6, sides=12)       # knurling
+        k.cyl(0.2, 1.7, (sx * 3.3, 0, 0), "#c3c8cf", rot=(0, 90, 0), rough=0.25, sides=14)       # sleeve
+        for j, (r, w, c) in enumerate(((1.0, 0.32, "#1f2329"), (1.0, 0.32, "#1f2329"), (0.75, 0.24, "#2b3038"))):
+            x = sx * (2.7 + j * 0.34)
+            k.cyl(r, w, (x, 0, 0), c, rot=(0, 90, 0), rough=0.7, sides=28)
+            k.cyl(r * 1.005, w * 0.35, (x, 0, 0), "#dc2626", rot=(0, 90, 0), rough=0.5, sides=28)  # red rim band
+        k.cyl(0.28, 0.22, (sx * 2.45, 0, 0), "#e5e7eb", rot=(0, 90, 0), rough=0.3, sides=14)     # collar
+
+
+def dumbbell(k):
+    """A hex dumbbell: knurled steel handle along x, black hex heads with a white number."""
+    k.cyl(0.12, 1.3, (0, 0, 0), "#c3c8cf", rot=(0, 90, 0), rough=0.4, sides=10)
+    for sx in (-1, 1):
+        k.cyl(0.42, 0.5, (sx * 0.85, 0, 0), "#1f2329", rot=(0, 90, 0), rough=0.6, sides=6, bevel=0.04)
+        k.box((0.04, 0.3, 0.12), (sx * 1.11, 0, 0), "#f8fafc", rough=0.5, bevel=0.0)
+
+
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
     "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
     "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
-    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask hammer shield stormbreaker").split()}
+    "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon birthday_cake cake_smashed old_box iron_mask hammer shield stormbreaker barbell dumbbell").split()}
 
 
 def build(name, parent=None):
