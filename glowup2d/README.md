@@ -28,6 +28,7 @@ Voice: Kokoro (free, offline), Spanish voice em_alex (change with --voice em_san
 | 5 | uniceja: cera y pinza, cejas suaves; duelo de cejas con Bruno | 70% | 32% |
 | 6 | papada fuera (se nota la mandíbula); Bruno le pone el pie, leche en el vestido, Luna rompe la invitación. Final = decisión (perdón / enfrentar / video) | 80% | 0% |
 | 7 | buscó el video: el pie de Bruno; Luna pide perdón y pega la invitación; Bruno rojo; mandíbula súper marcada | 90% | 45% |
+| 8 | barba: revienta globos, la máquina explota, cinta + grito, barbería (Santa Claus), zas zas zas; nido en la barba de Bruno; "¡qué suave!" | 95% | 60% |
 
 ## Quality layer (episode 2 on)
 60 fps, cel shading and floor shadows, blurred backgrounds in close-ups, keyword zoom punches, whip/zoom/drop

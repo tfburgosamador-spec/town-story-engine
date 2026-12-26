@@ -108,7 +108,7 @@ def wax_strip(ctx, x, y, rot, hairs=False):
     ctx.restore()
 
 
-def salon(ctx, t):
+def salon(ctx, t, sign="CEJAS", sign_color="#ff6aa8"):
     src(ctx, "#ffd9e8")
     ctx.paint()
     for i in range(8):
@@ -123,8 +123,8 @@ def salon(ctx, t):
             circle(ctx, x, 300 + i * 85, 16)
             fs(ctx, "#fff6c8", 4)
     rrect(ctx, 120, 240, 380, 140, 20)
-    fs(ctx, "#ff6aa8", 8)
-    draw_text(ctx, "CEJAS", 310, 310, 100, "#ffffff", 0)
+    fs(ctx, sign_color, 8)
+    draw_text(ctx, sign, 310, 310, 100 if len(sign) <= 6 else 70, "#ffffff", 0)
     ctx.rectangle(-100, FLOOR, W + 200, H)
     fs(ctx, "#f4e3ea", 6)
     for i in range(-4, 12):

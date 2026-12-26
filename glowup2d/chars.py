@@ -3,6 +3,8 @@
 Each draw function takes (ctx, x, y, s, t, ...): x, y = where the feet touch the ground, s = size, t = seconds.
 """
 import math
+
+import cairo
 import random
 
 from gfx import (INK, LW, back, circle, clamp, ellipse, fs, ground_shadow, heart, ik, limb, line, mix, poly, rrect,
@@ -438,8 +440,15 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
     hair_pts = [(-150, -10), (-158, -70), (-130, -135), (-80, -170), (-20, -182), (40, -178), (95, -160),
                 (140, -118), (156, -60), (150, -10), (128, -70), (90, -105), (40, -98), (-10, -118), (-60, -100),
                 (-112, -72)]
+    if extra.get("frizz"):
+        for i in range(11):
+            a = math.pi + 0.15 + i * (math.pi - 0.3) / 10
+            r0, r1 = 150, 230 + 30 * (i % 2)
+            poly(ctx, [(math.cos(a - 0.12) * r0, math.sin(a - 0.12) * r0 - 10), (math.cos(a) * r1, math.sin(a) * r1 - 10),
+                       (math.cos(a + 0.12) * r0, math.sin(a + 0.12) * r0 - 10)])
+            fs(ctx, "#2a2320", 6)
     smooth(ctx, hair_pts)
-    fs(ctx, TITO_HAIR)
+    fs(ctx, TITO_HAIR if not extra.get("frizz") else "#2a2320")
     smooth(ctx, [(-90, -150), (-30, -170), (30, -168), (-20, -155)])
     src(ctx, "#7a5038", 0.9)
     ctx.fill()
@@ -471,6 +480,33 @@ def head(ctx, hx, hy, t, L, expr, look_at, extra):
             ellipse(ctx, dx, dy, rx, ry)
             src(ctx, "#8a6a4a", 0.45 * L["dirty"])
             ctx.fill()
+    if extra.get("soot"):  # face blackened by an explosion (eyes are drawn on top later)
+        ctx.save()
+        ellipse(ctx, 0, 0, 150, 175)
+        ctx.clip()
+        ellipse(ctx, 0, 10, 160, 180)
+        src(ctx, "#2a2320", 0.75 * extra["soot"])
+        ctx.fill()
+        ctx.restore()
+    if L.get("beard", 0) > 0:  # a big scruffy beard: lots of short dark hairs on the lower face
+        b = L["beard"]
+        rnd = random.Random(11)
+        ctx.save()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for _ in range(int(260 * b)):
+            y = rnd.uniform(40, 160)
+            half = 140 * math.sqrt(max(0.0, 1 - (y / 168) ** 2))
+            x = rnd.uniform(-half, half)
+            if abs(x) < 58 and 80 < y < 128:  # keep the mouth clear
+                continue
+            a = rnd.uniform(-0.6, 0.6) + (math.pi / 2 if y > 120 else 0) + x / 300
+            ln = rnd.uniform(9, 16) * (0.6 + 0.4 * b)
+            ctx.move_to(x, y)
+            ctx.line_to(x + math.cos(a) * ln, y + math.sin(a) * ln)
+            src(ctx, rnd.choice(("#3b2a20", "#4a3528", "#2a1d15")), 0.95)
+            ctx.set_line_width(5)
+            ctx.stroke()
+        ctx.restore()
     if L["stubble"] > 0:
         src(ctx, "#4a3528", 0.8 * L["stubble"])
         for sx, sy in STUBBLE:
@@ -1391,6 +1427,21 @@ def bruno(ctx, x, y, s, t, expr="smug", pose="idle", look_at=(0, 0), extra=None)
             d = (t * 1.3 + (side > 0) * 0.5) % 1
             ellipse(ctx, ex + side * 26, ey + 22 + 50 * d, 7, 10)
             fs(ctx, "#8fd8ff", 3, alpha=1 - d)
+    if extra.get("beard"):  # a bushy beard (a bird can nest in it)
+        b = extra["beard"]
+        ctx.move_to(-98, 20)
+        ctx.curve_to(-110, 120 + 60 * b, -60, 170 + 90 * b, 0, 175 + 100 * b)
+        ctx.curve_to(60, 170 + 90 * b, 110, 120 + 60 * b, 98, 20)
+        ctx.curve_to(70, 60, 40, 60, 0, 58)
+        ctx.curve_to(-40, 60, -70, 60, -98, 20)
+        fs(ctx, "#2a1d15", 6)
+        rnd = random.Random(4)
+        for _ in range(40):
+            x, y = rnd.uniform(-80, 80), rnd.uniform(70, 150 + 90 * b)
+            line(ctx, [(x, y), (x + rnd.uniform(-6, 6), y + 18)], 3, "#4a3528")
+        ellipse(ctx, 0, 92, 40, 16)  # mouth hole
+        src(ctx, "#5a1a1a")
+        ctx.fill()
     # nose + jaw dimple
     line(ctx, [(0, 10), (-8, 42), (6, 46)], 5)
     line(ctx, [(0, 104), (0, 116)], 4, INK, 0.6)
