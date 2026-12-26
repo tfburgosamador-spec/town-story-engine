@@ -236,10 +236,10 @@ def s_tape(ctx, lt, d, t):
     tito(ctx, 540, FLOOR, 1.0, t, look=BEARD, expr="shock" if after else "sad",
          extra={"effort": 0.9 if after else 0})
     if not after:
-        wax_strip(ctx, 540, MOUTH_Y + 70, 0.0)
+        wax_strip(ctx, 625, MOUTH_Y + 5, 1.15)
     else:
         k = clamp((lt - rip) / 0.5)
-        wax_strip(ctx, 540 + 420 * k, MOUTH_Y + 70 - 300 * k, -1.2 * k, hairs=True)
+        wax_strip(ctx, 625 + 380 * k, MOUTH_Y + 5 - 300 * k, 1.15 - 1.8 * k, hairs=True)
         sound_waves(ctx, 540, MOUTH_Y, lt - rip, 4)
     screen(ctx)
     if after:
